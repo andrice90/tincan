@@ -139,6 +139,8 @@ fn net_config(cfg: &AppConfig, s: &dto::Settings, name: Option<&str>, avatar: Op
         // Offline, short code records live in a folder every profile on the machine shares
         // (`profiles/.offline-codes`: no profile name contains a dot).
         code_dir: offline.then(|| cfg.data_dir.parent().unwrap_or(&cfg.data_dir).join(".offline-codes")),
+        // The desktop app pairs with nodes; it never is one.
+        node: None,
     }
 }
 

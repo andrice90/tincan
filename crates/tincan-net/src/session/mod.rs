@@ -1681,11 +1681,16 @@ impl Ctx {
             .unwrap_or_default()
     }
 
-    /// Cold-open candidates: last host, succession, recently seen peers.
+    /// Cold-open candidates: hosting nodes (they host whenever they are online), last host,
+    /// succession, recently seen peers.
     fn cold_candidates(&self) -> Vec<UserId> {
         let mut out = Vec::new();
-        if let Some(h) = self.replica.lock().record.last_host {
-            out.push(h);
+        {
+            let r = self.replica.lock();
+            out.extend(r.state.active_hosting_nodes().into_iter().filter(|u| *u != self.me));
+            if let Some(h) = r.record.last_host {
+                out.push(h);
+            }
         }
         if let Some(r) = &self.last_roster {
             out.push(r.host);

@@ -8,6 +8,7 @@ import {
   ConfirmDeleteChannel,
   ConfirmDeleteMessage,
   ConfirmKickMember,
+  HostingNodesDialog,
   ConfirmLeaveServer,
   CreateChannelDialog,
   CreateServerDialog,
@@ -44,6 +45,9 @@ export function Dialogs() {
         break;
       case "kick-member":
         node = <ConfirmKickMember serverId={d.serverId} userId={d.userId} name={d.name} />;
+        break;
+      case "hosting-nodes":
+        node = <HostingNodesDialog serverId={d.serverId} />;
         break;
       case "create-channel":
         node = <CreateChannelDialog serverId={d.serverId} initialKind={d.channelKind} />;

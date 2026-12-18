@@ -74,6 +74,11 @@ export interface Member {
   online: boolean;
   isHost: boolean;
   isOwner: boolean;
+  /**
+   * A hosting node: an always-on `tincan-node` the owner added. It hosts the server whenever
+   * it is online; members host while it is not.
+   */
+  isNode: boolean;
   /** Voice room this member is in, if any. */
   voiceChannelId: ChannelId | null;
   muted: boolean;
@@ -285,6 +290,13 @@ export interface Commands {
    * with an invite code that still works (removal revokes no invite).
    */
   kick_member: { args: { serverId: ServerId; userId: UserId }; result: null };
+  /**
+   * Owner only: pair a hosting node with the server, from the pairing code the node prints
+   * (`tincan1n...`). Resolves once the node has joined and is listed. Errors are readable.
+   */
+  add_hosting_node: { args: { serverId: ServerId; code: string }; result: null };
+  /** Owner only: stop using a hosting node. It stays a member until removed with `kick_member`. */
+  remove_hosting_node: { args: { serverId: ServerId; userId: UserId }; result: null };
   rename_server: { args: { serverId: ServerId; name: string }; result: null };
   /** Owner only. Same bytes rules as `set_avatar`; null removes the icon. */
   set_server_icon: { args: { serverId: ServerId; bytes: number[] | null }; result: ServerSummary };

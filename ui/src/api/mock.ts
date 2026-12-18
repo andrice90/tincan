@@ -341,6 +341,7 @@ function member(p: Person, extra: Partial<Member> = {}): Member {
     online: p.online,
     isHost: false,
     isOwner: false,
+    isNode: false,
     voiceChannelId: null,
     muted: false,
     deafened: false,
@@ -1153,6 +1154,37 @@ const handlers: Handlers = {
     return s.summary;
   },
 
+  add_hosting_node: async ({ serverId, code }) => {
+    const s = server(serverId);
+    requireOwner(s, "add hosting nodes");
+    const c = code.trim().toLowerCase();
+    if (!c.startsWith("tincan1n") || c.length < 20) {
+      fail("That isn't a node pairing code. Copy the code the node prints at start, or run “tincan-node pairing-code” on it.");
+    }
+    if (s.members.filter((m) => m.isNode).length >= 4) fail("A server can have at most 4 hosting nodes. Remove one first.");
+    await new Promise((r) => setTimeout(r, 1200));
+    const id = userId(`node:${c}`);
+    const existing = s.members.find((m) => m.userId === id);
+    if (existing) {
+      existing.isNode = true;
+    } else {
+      s.members.forEach((m) => (m.isHost = false));
+      s.members.push(member({ id, name: "Hosting node", online: true }, { isNode: true, isHost: true }));
+      s.summary.connection = { ...s.summary.connection, state: "member", hostId: id, hostName: "Hosting node" };
+    }
+    refreshOnline(s);
+    emitMembers(s);
+    emit("server-updated", s.summary);
+    return null;
+  },
+  remove_hosting_node: ({ serverId, userId }) => {
+    const s = server(serverId);
+    requireOwner(s, "remove hosting nodes");
+    const m = s.members.find((x) => x.userId === userId);
+    if (m) m.isNode = false;
+    emitMembers(s);
+    return null;
+  },
   kick_member: ({ serverId, userId }) => {
     const s = server(serverId);
     if (!s.summary.isOwner) fail("Only the server owner can do that.");

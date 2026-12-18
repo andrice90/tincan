@@ -28,6 +28,7 @@ mod limits;
 mod link;
 mod media;
 mod net;
+mod node;
 mod power;
 mod proto;
 mod rdv;
@@ -51,6 +52,8 @@ mod tests_store;
 mod tests_dm;
 #[cfg(test)]
 mod tests_codes;
+#[cfg(test)]
+mod tests_node;
 
 pub use config::{MDNS_CADENCE, MDNS_SERVICE_NAME, NetConfig, RelayChoice, build_endpoint, transport_config};
 pub use dm::{DmHold, DmWatch};
@@ -63,3 +66,4 @@ pub use media::{
 };
 pub use inner::Announced;
 pub use net::Net;
+pub use node::NodeServiceConfig;

@@ -4,7 +4,7 @@
 
 <h1 align="center">Tin Can</h1>
 
-<p align="center">Peer-to-peer group chat, voice and screen share for Windows. No accounts, and no server to run.</p>
+<p align="center">Peer-to-peer group chat, voice and screen share for Windows. No accounts, and no server to run (unless you want one).</p>
 
 Tin Can is a Discord-style app where each channel's members **are** the network. The most stable member acts as host. When the host leaves, another member takes over. Messages and files are stored on each member's PC and sync automatically.
 
@@ -21,6 +21,7 @@ Tin Can is a Discord-style app where each channel's members **are** the network.
 - **Owner tools:** remove a member (they can rejoin only with an invite that still works), rename and delete channels.
 - **Avatars and server icons**, with a crop window.
 - **Join and leave sounds** in voice rooms, if you add the sound files when you build (see [License](#license)).
+- **Hosting nodes (optional):** run `tincan-node` in Docker on an always-on machine and add it to a server. It hosts while it is online, so the server stays reachable when everyone's PC is off; members host as usual while it is away. See [Hosting nodes](#hosting-nodes).
 - **Two layouts:** Floating (the default: rounded cards with animated panels) and Classic (flat panels), set in Settings > Appearance.
 
 ## Install
@@ -38,6 +39,17 @@ Download `Tincan_0.2.1_x64-setup.exe` from the [0.2.1 release](../../releases/ta
 3. To message someone directly, add them by their friend code (Settings shows yours).
 
 By default Tin Can uses n0's public iroh relays to find peers and as a fallback when a direct connection isn't possible. Those relays are rate-limited and come with no guarantee. A custom relay URL can be set in Settings > Network.
+
+## Hosting nodes
+
+A server works with no server to run: its members host it. A server's owner can also add a **hosting node**, a headless Tin Can peer on an always-on machine (a home server, NAS or VPS). While the node is online it hosts the server, so history, joins, voice and files stay available when every member is offline. When it goes down, the members host among themselves as before, and the node takes hosting back when it returns.
+
+```sh
+docker compose up -d
+docker compose exec tincan-node tincan-node pairing-code
+```
+
+Then in Tin Can, open the server menu, choose **Hosting nodes**, and paste the code. Forward UDP 11204 to the machine for direct connections (optional). Setup, settings and the security model are in [`docs/node.md`](docs/node.md). Every member needs a build with hosting nodes before the owner adds one.
 
 ## AI noise suppression
 
@@ -76,13 +88,14 @@ cd ui && pnpm tauri build
 
 - **Stack:** a Rust core (iroh QUIC, SQLite, Opus, Windows Graphics Capture and Media Foundation H.264) inside a Tauri 2 shell, with a React UI. All audio and capture is native; the webview only draws the UI and decoded video.
 - **History:** each server's history is a signed, append-only event log that every member keeps.
-- **Hosting:** the host orders events, relays voice and video for the members, and is elected again whenever it leaves.
+- **Hosting:** the host orders events, relays voice and video for the members, and is elected again whenever it leaves. A hosting node the owner added always wins that election while it is online.
 - **Encryption:** media is not end-to-end encrypted in this version, so the host can read voice and video passing through it.
 
 The docs in [`docs/`](docs) go further:
 
 - [`architecture.md`](docs/architecture.md): design and the security model.
 - [`api.md`](docs/api.md): the UI-to-app contract.
+- [`node.md`](docs/node.md): running a hosting node.
 - [`design.md`](docs/design.md): screens and visual tokens.
 - [`e2e.md`](docs/e2e.md): the two-profile end-to-end run.
 - [`review/`](docs/review): security review findings and their status.

@@ -49,7 +49,13 @@ pub struct Candidate {
     pub hosting_ok: bool,
     /// From `Status::synced`.
     pub synced: bool,
+    /// A hosting node the owner listed (`ConvState::is_hosting_node`).
+    pub node: bool,
 }
+
+/// Added to an eligible hosting node's score: more than any member can reach (850), so an
+/// online node always ranks first and members host only when no node is online.
+pub const NODE_BONUS: u32 = 10_000;
 
 /// Uptime at which the uptime term saturates (2 h).
 pub const UPTIME_CAP_S: u32 = 7_200;
@@ -57,7 +63,8 @@ pub const UPTIME_CAP_S: u32 = 7_200;
 pub const RTT_CAP_MS: u32 = 300;
 
 /// score = 400*direct + 200*ac_power + 200*min(uptime,7200)/7200 + 50*(1 - min(rtt,300)/300),
-/// each term computed with integer math and floored (`50*(300-min(rtt,300))/300`).
+/// each term computed with integer math and floored (`50*(300-min(rtt,300))/300`), plus
+/// [`NODE_BONUS`] for a hosting node.
 /// Not eligible (hosting_ok == false or synced == false) -> 0. An eligible candidate scores at
 /// least 1, so `score > 0` is exactly "eligible" (a fresh, battery, relay-only member with
 /// rtt >= 300 ms would otherwise compute to 0 and vanish from succession).
@@ -69,19 +76,21 @@ pub fn score(c: &Candidate) -> u32 {
     let ac = if c.ac_power { 200 } else { 0 };
     let uptime = 200 * c.uptime_s.min(UPTIME_CAP_S) / UPTIME_CAP_S;
     let rtt = 50 * (RTT_CAP_MS - c.rtt_ms.min(RTT_CAP_MS)) / RTT_CAP_MS;
-    (direct + ac + uptime + rtt).max(1)
+    let node = if c.node { NODE_BONUS } else { 0 };
+    (direct + ac + uptime + rtt + node).max(1)
 }
 
 /// Most successors kept in the roster.
 pub const MAX_SUCCESSORS: usize = 4;
 
 /// Rank `candidates` (the current host excluded by the caller) and return up to 4 successors:
-/// eligible only (score > 0); if any eligible candidate is direct, drop all non-direct ones;
-/// order by score desc, then UserId asc. A user listed twice counts once (best entry).
+/// eligible only (score > 0); if any eligible candidate is direct, drop all non-direct ones
+/// except hosting nodes; order by score desc, then UserId asc. A user listed twice counts once
+/// (best entry).
 pub fn succession(candidates: &[Candidate]) -> Vec<UserId> {
     let mut ranked: Vec<(u32, &Candidate)> = candidates.iter().map(|c| (score(c), c)).filter(|(s, _)| *s > 0).collect();
     if ranked.iter().any(|(_, c)| c.direct) {
-        ranked.retain(|(_, c)| c.direct);
+        ranked.retain(|(_, c)| c.direct || c.node);
     }
     ranked.sort_by_key(|(s, c)| (Reverse(*s), c.user));
     let mut out: Vec<UserId> = Vec::with_capacity(MAX_SUCCESSORS);
@@ -337,6 +346,11 @@ pub const PROACTIVE_HOLD_MS: u64 = 10 * 60 * 1000;
 /// Minimum time between migrations.
 pub const PROACTIVE_MIN_INTERVAL_MS: u64 = 30 * 60 * 1000;
 
+/// How long a hosting node must stay connected (and synced) to a member host before that host
+/// hands over to it. Short, so a node takes back hosting soon after it comes back, but long
+/// enough that a node that is still starting up or flapping does not cause a migration.
+pub const NODE_HOLD_MS: u64 = 20 * 1000;
+
 /// True if `best` beats `current` by at least `PROACTIVE_MARGIN_PCT` percent.
 pub fn beats_by_margin(best: u32, current: u32) -> bool {
     u64::from(best) * 100 >= u64::from(current) * u64::from(100 + PROACTIVE_MARGIN_PCT) && best > current
@@ -372,7 +386,26 @@ mod tests {
     use super::*;
 
     fn cand(b: u8) -> Candidate {
-        Candidate { user: UserId([b; 32]), direct: false, ac_power: false, uptime_s: 0, rtt_ms: 0, hosting_ok: true, synced: true }
+        Candidate { user: UserId([b; 32]), direct: false, ac_power: false, uptime_s: 0, rtt_ms: 0, hosting_ok: true, synced: true, node: false }
+    }
+
+    #[test]
+    fn a_hosting_node_outranks_every_member() {
+        let mut best = cand(1);
+        best.direct = true;
+        best.ac_power = true;
+        best.uptime_s = UPTIME_CAP_S;
+        assert_eq!(score(&best), 850);
+        let mut node = cand(9);
+        node.node = true;
+        node.rtt_ms = 10_000;
+        assert!(score(&node) > score(&best));
+        // A relay-only node is not dropped by the direct-path rule.
+        assert_eq!(succession(&[best.clone(), node.clone()]), vec![node.user, best.user]);
+        // A node that has not synced yet is not eligible.
+        node.synced = false;
+        assert_eq!(score(&node), 0);
+        assert_eq!(succession(&[best.clone(), node]), vec![best.user]);
     }
 
     #[test]

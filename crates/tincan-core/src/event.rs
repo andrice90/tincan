@@ -166,6 +166,15 @@ pub enum Body {
         /// The image, or none.
         image: Option<ImageRef>,
     },
+    /// Owner only. The always-on hosting nodes of the server (self-hosted `tincan-node`
+    /// instances), replacing the previous list; empty clears it. At most
+    /// `state::MAX_HOSTING_NODES`, no duplicates. A listed node that is a current member ranks
+    /// above every other member in host election, so it hosts whenever it is online and the
+    /// members' peer-to-peer election is the fallback.
+    HostingNodes {
+        /// The nodes, in the owner's order of preference.
+        nodes: Vec<UserId>,
+    },
 }
 
 impl Body {
@@ -186,6 +195,7 @@ impl Body {
             Body::MemberRemove { .. } => "member_remove",
             Body::ProfileImage { .. } => "profile_image",
             Body::ServerIcon { .. } => "server_icon",
+            Body::HostingNodes { .. } => "hosting_nodes",
         }
     }
     /// Channel the event belongs to, if any (messages).
@@ -413,6 +423,7 @@ mod tests {
             Body::MemberRemove { user: UserId::default(), last_seq: 0 }.kind_tag(),
             Body::ProfileImage { image: None }.kind_tag(),
             Body::ServerIcon { image: None }.kind_tag(),
+            Body::HostingNodes { nodes: vec![] }.kind_tag(),
         ];
         let unique: std::collections::HashSet<_> = tags.iter().collect();
         assert_eq!(unique.len(), tags.len());
@@ -428,6 +439,7 @@ mod tests {
         assert_eq!(idx(&Body::MemberRemove { user: UserId::default(), last_seq: 0 }), 11);
         assert_eq!(idx(&Body::ProfileImage { image: None }), 12);
         assert_eq!(idx(&Body::ServerIcon { image: None }), 13);
+        assert_eq!(idx(&Body::HostingNodes { nodes: vec![] }), 14);
     }
 
     #[test]

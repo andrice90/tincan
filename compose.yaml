@@ -1,0 +1,34 @@
+# Tin Can hosting node: always-on hosting for your servers. See docs/node.md.
+#
+#   docker compose up -d
+#   docker compose exec tincan-node tincan-node pairing-code
+#
+# Then in Tin Can: right-click your server (or open its menu) > Hosting nodes > Add node, and
+# paste the pairing code.
+
+services:
+  tincan-node:
+    build:
+      context: .
+      dockerfile: crates/tincan-node/Dockerfile
+    image: tincan-node:local
+    container_name: tincan-node
+    restart: unless-stopped
+    # Time to hand hosting to a member on `docker compose down` / `stop`.
+    stop_grace_period: 20s
+    environment:
+      TINCAN_NODE_NAME: "Hosting node"
+      # Your public IP or DNS name, if you forward the UDP port below to this machine.
+      # Members then connect directly instead of through a relay.
+      # TINCAN_PUBLIC_ADDR: "tincan.example.com:11204"
+      # TINCAN_RELAY: "https://relay.example.com"   # your own iroh-relay ("default" = n0's public relays)
+      # TINCAN_MAX_SERVERS: "20"
+      # TINCAN_KEEP_FILES: "true"
+      # TINCAN_LOG: "info"
+    ports:
+      - "11204:11204/udp"
+    volumes:
+      - tincan-node-data:/data
+
+volumes:
+  tincan-node-data:

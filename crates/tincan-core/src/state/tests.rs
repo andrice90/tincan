@@ -80,6 +80,55 @@ fn only_the_owner_sets_the_server_icon() {
     assert_eq!(fx.state.icon, None);
 }
 
+// ------------------------------------------------------------------ hosting nodes
+
+#[test]
+fn only_the_owner_lists_hosting_nodes() {
+    let mut fx = Fx::new();
+    let o = fx.owner.clone();
+    let m = fx.member("m");
+    let node = fx.member("node");
+    assert!(is_reject(&fx.try_apply(&m, Body::HostingNodes { nodes: vec![node.user()] })));
+    assert!(fx.state.hosting_nodes.is_empty());
+    let e = fx.peek(&o, Body::HostingNodes { nodes: vec![node.user()] });
+    assert_eq!(fx.state.apply(&e, NOW), (Verdict::Accept, Change::Members));
+    fx.seqs.insert(o.user(), e.event.seq);
+    assert!(fx.state.is_hosting_node(&node.user()));
+    assert!(!fx.state.is_hosting_node(&m.user()));
+    assert_eq!(fx.state.active_hosting_nodes(), vec![node.user()]);
+    // The latest list replaces the previous one.
+    fx.ok(&o, Body::HostingNodes { nodes: vec![] });
+    assert!(!fx.state.is_hosting_node(&node.user()));
+}
+
+#[test]
+fn hosting_node_lists_are_bounded_and_distinct() {
+    let mut fx = Fx::new();
+    let o = fx.owner.clone();
+    let n = fx.member("n");
+    let twice = Body::HostingNodes { nodes: vec![n.user(), n.user()] };
+    assert!(is_reject(&fx.try_apply(&o, twice)));
+    let many: Vec<UserId> = (0..=MAX_HOSTING_NODES).map(|_| Identity::generate().user()).collect();
+    assert!(is_reject(&fx.try_apply(&o, Body::HostingNodes { nodes: many })));
+}
+
+#[test]
+fn a_listed_node_counts_only_while_a_member() {
+    let mut fx = Fx::new();
+    let o = fx.owner.clone();
+    let stranger = Identity::generate();
+    let n = fx.member("n");
+    fx.ok(&o, Body::HostingNodes { nodes: vec![stranger.user(), n.user()] });
+    // A listed user that never joined is not a node.
+    assert!(!fx.state.is_hosting_node(&stranger.user()));
+    assert_eq!(fx.state.active_hosting_nodes(), vec![n.user()]);
+    // Once removed, a listed node no longer counts.
+    let head = fx.state.heads[&n.user()].seq;
+    fx.ok(&o, Body::MemberRemove { user: n.user(), last_seq: head });
+    assert!(!fx.state.is_hosting_node(&n.user()));
+    assert!(fx.state.active_hosting_nodes().is_empty());
+}
+
 #[test]
 fn dms_carry_no_images() {
     let a = Identity::generate();

@@ -28,6 +28,8 @@ pub(crate) const CORE_COMMANDS: &[&str] = &[
     "join_server",
     "leave_server",
     "kick_member",
+    "add_hosting_node",
+    "remove_hosting_node",
     "rename_server",
     "channels",
     "create_channel",
@@ -88,6 +90,13 @@ mod args {
     #[derive(Deserialize)]
     pub struct Join {
         pub invite: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct ServerCode {
+        pub server_id: String,
+        pub code: String,
     }
 
     #[derive(Deserialize)]
@@ -259,6 +268,16 @@ pub(crate) async fn call(core: &Arc<Core>, cmd: &str, a: Value) -> Result<Value,
         "kick_member" => {
             let a: args::ServerUser = parse_args(cmd, a)?;
             core.cmd_kick_member(parse_conv(&a.server_id)?, parse_user(&a.user_id)?).await?;
+            Ok(Value::Null)
+        }
+        "add_hosting_node" => {
+            let a: args::ServerCode = parse_args(cmd, a)?;
+            core.cmd_add_hosting_node(parse_conv(&a.server_id)?, &a.code).await?;
+            Ok(Value::Null)
+        }
+        "remove_hosting_node" => {
+            let a: args::ServerUser = parse_args(cmd, a)?;
+            core.cmd_remove_hosting_node(parse_conv(&a.server_id)?, parse_user(&a.user_id)?).await?;
             Ok(Value::Null)
         }
         "rename_server" => {

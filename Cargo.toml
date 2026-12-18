@@ -8,6 +8,7 @@ members = [
     "crates/tincan-audio",
     "crates/tincan-screen",
     "crates/tincan-app",
+    "crates/tincan-node",
     "src-tauri",
 ]
 

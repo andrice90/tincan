@@ -130,6 +130,8 @@ pub struct Member {
     pub is_host: bool,
     /// Server owner.
     pub is_owner: bool,
+    /// A hosting node of the server (an always-on `tincan-node` the owner added).
+    pub is_node: bool,
     /// Voice room they are in.
     pub voice_channel_id: Option<String>,
     /// Mic muted.

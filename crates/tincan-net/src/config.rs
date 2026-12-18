@@ -60,6 +60,9 @@ pub struct NetConfig {
     /// the machine shares it. `None` with the rendezvous layer off: short codes are
     /// unavailable and only full invites and IDs work.
     pub code_dir: Option<std::path::PathBuf>,
+    /// Run as a hosting node: accept pairing requests (`tincan/node/1`) with this token.
+    /// `None` (the desktop app) registers no pairing protocol.
+    pub node: Option<crate::node::NodeServiceConfig>,
 }
 
 impl NetConfig {
@@ -79,6 +82,7 @@ impl Default for NetConfig {
             avatar: None,
             rendezvous: true,
             code_dir: None,
+            node: None,
         }
     }
 }

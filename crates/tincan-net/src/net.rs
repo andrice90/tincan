@@ -138,9 +138,13 @@ impl Net {
         });
         let weak = Arc::downgrade(&inner);
         let gate = Arc::new(crate::proto::PreAuth::default());
-        let builder = Router::builder(endpoint.clone())
+        let node_cfg = inner.cfg.read().node.clone();
+        let mut builder = Router::builder(endpoint.clone())
             .accept(ALPN_SERVER, ServerProto { net: weak.clone(), gate: gate.clone() })
-            .accept(ALPN_DM, DmProto { net: weak, gate });
+            .accept(ALPN_DM, DmProto { net: weak.clone(), gate });
+        if let Some(cfg) = node_cfg {
+            builder = builder.accept(tincan_core::node::ALPN_NODE, crate::node::NodeProto::new(weak, cfg));
+        }
         let router = extra(builder).spawn();
         *inner.router.lock() = Some(router);
 
@@ -183,6 +187,94 @@ impl Net {
         }
         tracing::info!(me = %me.short(), "network started");
         Ok(Net { inner })
+    }
+
+    /// A handle on an already running network layer.
+    pub(crate) fn from_inner(inner: Arc<Inner>) -> Net { Net { inner } }
+
+    /// Servers I am in (not removed from), DMs excluded.
+    pub fn servers_joined(&self) -> Vec<ServerId> {
+        let reps: Vec<(ConvId, Arc<Mutex<Replica>>)> = self.inner.replicas.read().iter().map(|(k, v)| (*k, v.clone())).collect();
+        reps.into_iter().filter(|(_, r)| !r.lock().record.is_dm).map(|(id, _)| id).filter(|id| !self.is_removed(id)).collect()
+    }
+
+    /// The pairing code a hosting node prints: my id, `token` and where to reach me. `public`
+    /// addresses (a port forward or a public IP the admin configured) are listed first.
+    pub fn node_ticket(&self, token: [u8; tincan_core::node::NODE_TOKEN_LEN], public: &[std::net::SocketAddr]) -> tincan_core::node::NodeTicket {
+        let mut addr = self.inner.my_hint();
+        let mut direct: Vec<std::net::SocketAddr> = public.to_vec();
+        direct.extend(addr.direct.iter().copied().filter(|a| !public.contains(a)));
+        addr.direct = direct;
+        tincan_core::node::NodeTicket { v: PROTOCOL_VERSION, node: self.inner.me, token, addr: addr.bounded() }
+    }
+
+    /// Owner only: pair the hosting node of `ticket` with `server`. Makes a one-use invite,
+    /// sends it to the node with the pairing token, waits until the node has joined, then
+    /// publishes the server's `HostingNodes` list with the node added. From then on the node
+    /// hosts the server whenever it is online. Errors are user-presentable (a node's refusal
+    /// is `RejectedByPeer`).
+    pub async fn attach_node(&self, server: ServerId, ticket: &tincan_core::node::NodeTicket) -> Result<()> {
+        use tincan_core::node::{ALPN_NODE, NodeReq, NodeResp};
+        use tincan_core::state::MAX_HOSTING_NODES;
+        let state = self.conv_state(&server).ok_or(NetError::UnknownConv)?;
+        if state.owner != Some(self.inner.me) {
+            return Err(NetError::Rejected("Only the server owner can add hosting nodes.".into()));
+        }
+        if ticket.node == self.inner.me {
+            return Err(NetError::Invalid("That is this device's own ID, not a node's pairing code.".into()));
+        }
+        let listed = state.hosting_nodes.contains(&ticket.node);
+        if !listed && state.hosting_nodes.len() >= MAX_HOSTING_NODES {
+            return Err(NetError::Invalid(format!("A server can have at most {MAX_HOSTING_NODES} hosting nodes. Remove one first.")));
+        }
+        self.inner.learn_hint(&ticket.node, &ticket.addr);
+        if !state.is_member(&ticket.node) {
+            let invite = self.create_invite_with(server, 1).await?;
+            let hint = self.inner.hint(&ticket.node).unwrap_or_else(|| ticket.addr.clone());
+            let conn = link::connect(&self.inner.endpoint, &ticket.node, Some(&hint), ALPN_NODE, Duration::from_secs(15))
+                .await
+                .map_err(|_| NetError::Unreachable("Couldn't reach the node. Check that it is running and that its port is open.".into()))?;
+            let exchange = async {
+                let (mut send, mut recv) = conn.open_bi().await.map_err(|e| e.to_string())?;
+                crate::node::write_frame(&mut send, &NodeReq::Attach { token: ticket.token, invite }).await?;
+                let _ = send.finish();
+                crate::node::read_frame::<NodeResp>(&mut recv).await.ok_or_else(|| "no answer".to_string())
+            };
+            let resp = tokio::time::timeout(Duration::from_secs(90), exchange).await;
+            link::close_conn(&conn, tincan_core::CLOSE_NORMAL, "");
+            match resp {
+                Ok(Ok(NodeResp::Attached { server: s })) if s == server => {}
+                Ok(Ok(NodeResp::Attached { .. })) => return Err(NetError::Rejected("The node joined a different server.".into())),
+                Ok(Ok(NodeResp::Refused { reason })) => {
+                    return Err(NetError::RejectedByPeer(tincan_core::wire::sanitize_text(&reason, tincan_core::node::MAX_NODE_REASON_CHARS)));
+                }
+                Ok(Err(_)) => return Err(NetError::Unreachable("The node didn't answer. Check that it is running.".into())),
+                Err(_) => return Err(NetError::Timeout),
+            }
+        }
+        if !listed {
+            let mut nodes = self.conv_state(&server).map(|s| s.hosting_nodes).unwrap_or_default();
+            if !nodes.contains(&ticket.node) {
+                nodes.push(ticket.node);
+                self.publish(server, Body::HostingNodes { nodes }).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Owner only: stop using `node` as a hosting node of `server` (it stays a member; remove
+    /// it with [`Net::remove_member`] to take it out of the server).
+    pub async fn detach_node(&self, server: ServerId, node: UserId) -> Result<()> {
+        let state = self.conv_state(&server).ok_or(NetError::UnknownConv)?;
+        if state.owner != Some(self.inner.me) {
+            return Err(NetError::Rejected("Only the server owner can remove hosting nodes.".into()));
+        }
+        if !state.hosting_nodes.contains(&node) {
+            return Ok(());
+        }
+        let nodes: Vec<UserId> = state.hosting_nodes.iter().copied().filter(|u| *u != node).collect();
+        self.publish(server, Body::HostingNodes { nodes }).await?;
+        Ok(())
     }
 
     /// Subscribe to network events.

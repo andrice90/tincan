@@ -4,6 +4,15 @@ Status of the Tincan build for the next session. Updated at every milestone comm
 
 ## Where it stands
 
+### Hosting nodes (branch `claude/affectionate-mayer-vwkcbe`)
+
+- **What:** `crates/tincan-node`, a headless peer for Docker (`crates/tincan-node/Dockerfile`, `compose.yaml` at the root). A server's owner pairs it from Server menu > Hosting nodes with the `tincan1n...` code the node prints. While it is online it hosts; members fall back to the usual P2P election while it is away. Operator guide: docs/node.md; design: architecture.md "Hosting nodes".
+- **Protocol:** new owner-only event `HostingNodes { nodes }` (body index 14), `NODE_BONUS` in the election score, a 20 s handoff to a node (voice still blocks it), nodes dialled first on cold open, and the pairing ALPN `tincan/node/1`. **Compatibility:** older builds reject the event, so every member needs this build before a node is added.
+- **App and UI:** `add_hosting_node`, `remove_hosting_node`, `Member.isNode`, the Hosting nodes dialog, a Node tag and node-specific member menu.
+- **Verified here (Linux):** core, net and store tests; three net tests for nodes (pairing, takeover and fallback, voice through a node); the node binary end to end (a new member joins and downloads a file while the owner is offline), and the same against the built Docker image; UI typecheck, tests and build; the dialog in the mock UI.
+- **Not verified:** the workspace type-checks and `tincan-app` passes clippy for `x86_64-pc-windows-gnu`, but its tests and the Windows app were not run, so `add_hosting_node` and `remove_hosting_node` have not run outside the mock; a node on a real VPS across NATs; voice quality through a relay-only node.
+
+
 ### Screen share audio (branch `worktree-agent-adbe5024a577b792e`)
 
 - A share can carry its sound: a window share sends its app's audio (process loopback of its process tree), a display share sends everything except Tincan's own process tree. If it can't be captured, the share goes on without sound and a toast says so. New track kind `KIND_SHARE_AUDIO` (3; kind 2 is the soundboard's `KIND_SOUND`) on the audio datagram, Opus stereo 128 kbps; the host forwards it only to those watching the share, through a policer of its own (it never spends the voice+soundboard budget). See architecture.md "Screen share audio".

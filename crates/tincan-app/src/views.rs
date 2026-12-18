@@ -63,6 +63,8 @@ pub(crate) struct ConvView {
     pub names: HashMap<UserId, String>,
     /// Removals of each user the owner ever removed (servers), to hide their void messages.
     pub removals: HashMap<UserId, Vec<RemovalRecord>>,
+    /// Hosting nodes the owner listed that are current members (servers).
+    pub nodes: Vec<UserId>,
 }
 
 impl ConvView {
@@ -91,6 +93,7 @@ impl ConvView {
             avatars: st.members.iter().filter(|(_, m)| !m.removed()).filter_map(|(u, m)| Some((*u, m.avatar.clone()?))).collect(),
             icon: st.icon.clone(),
             removals: st.members.iter().filter(|(_, m)| !m.removals.is_empty()).map(|(u, m)| (*u, m.removals.clone())).collect(),
+            nodes: st.active_hosting_nodes(),
         }
     }
 
@@ -389,6 +392,7 @@ impl Core {
                     online: entry.is_some() || *u == self.me,
                     is_host: host == Some(*u),
                     is_owner: view.is_owner(u),
+                    is_node: view.nodes.contains(u),
                     voice_channel_id: entry.and_then(|e| e.voice).map(|c| c.to_hex()),
                     muted: entry.is_some_and(|e| e.muted),
                     deafened: entry.is_some_and(|e| e.deafened),
@@ -569,6 +573,7 @@ mod tests {
             avatars: HashMap::new(),
             icon: None,
             removals: HashMap::new(),
+            nodes: Vec::new(),
         })
     }
 
