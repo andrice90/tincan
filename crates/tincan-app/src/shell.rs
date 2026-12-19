@@ -273,7 +273,12 @@ pub(crate) fn reveal_in_folder(path: &Path) -> std::io::Result<()> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         std::process::Command::new("explorer.exe").raw_arg(reveal_arg(path)).creation_flags(CREATE_NO_WINDOW).spawn().map(drop)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // Finder opens the folder with the file selected.
+        std::process::Command::new("open").arg("-R").arg(path).spawn().map(drop)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let dir = path.parent().unwrap_or(path);
         std::process::Command::new("xdg-open").arg(dir).spawn().map(drop)
@@ -296,7 +301,11 @@ pub(crate) fn open_with_default_app(path: &Path) -> std::io::Result<()> {
         // explorer.exe hands the file to its registered app and returns at once.
         std::process::Command::new("explorer.exe").raw_arg(open_arg(path)).creation_flags(CREATE_NO_WINDOW).spawn().map(drop)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(path).spawn().map(drop)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         std::process::Command::new("xdg-open").arg(path).spawn().map(drop)
     }

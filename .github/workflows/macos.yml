@@ -1,0 +1,55 @@
+# Apple Silicon build: an unsigned (ad-hoc signed) .dmg for testing, from the macos-build
+# branch or on demand. Uses the test-build settings (no LTO) for speed, as
+# scripts/build-test.ps1 does on Windows.
+name: macOS build
+
+on:
+  push:
+    branches: [macos-build]
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ui/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install UI dependencies
+        run: pnpm --dir ui install --frozen-lockfile
+
+      # Compile errors show up here in minutes, before the slower release build.
+      - name: Check
+        run: cargo check -p tincan --locked
+
+      - name: Build app and dmg
+        working-directory: ui
+        run: pnpm tauri build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tincan-macos-arm64
+          path: target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
