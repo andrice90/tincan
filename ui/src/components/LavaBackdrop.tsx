@@ -1,8 +1,8 @@
 // Server backdrop (lib/lava.ts, docs/design.md "Server backdrop"): a WebGL canvas behind the
 // panels. Blur draws the blobs at 1/8 of the window and lets the browser smooth them up to
 // size, so the falloff in the shader is the blur. Pixelated draws them at 1/3 with an ordered
-// dither and keeps the pixels square. One loop, no React state per frame: 30 frames a second
-// while the blobs only drift (12 when the window is in the background), every frame while
+// dither and keeps the pixels square. One loop, no React state per frame: 15 frames a second
+// while the blobs only drift (8 when the window is in the background), every frame while
 // they burst or leave, none while the window is hidden. With no WebGL the backdrop stays off.
 
 import { useEffect, useRef } from "react";
@@ -93,9 +93,12 @@ void main() {
 
 /** CSS px per canvas pixel at devicePixelRatio 1. */
 const TEXEL: Record<Exclude<Backdrop, "off">, number> = { blur: 8, pixel: 3 };
-/** Frame gaps while the blobs only drift. */
-const DRIFT_MS = 33;
-const DRIFT_BACKGROUND_MS = 80;
+/**
+ * Frame gaps while the blobs only drift: they move about 25 px a second on a soft field, so
+ * 15 frames a second are enough (8 in the background). A timer waits between them, not rAF.
+ */
+const DRIFT_MS = 66;
+const DRIFT_BACKGROUND_MS = 125;
 
 function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLShader | null {
   const sh = gl.createShader(type);
@@ -215,8 +218,7 @@ const windowSize = (): Size => ({ w: window.innerWidth, h: window.innerHeight })
 class Lava {
   private groups: Group[] = [];
   private raf = 0;
-  private last = -Infinity;
-  private dirty = true;
+  private timer = 0;
   private dead = false;
   /** A server is open. */
   private open = false;
@@ -274,6 +276,7 @@ class Lava {
   dispose(): void {
     this.dead = true;
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.timer);
     window.removeEventListener("resize", this.onResize);
     this.still.removeEventListener("change", this.invalidate);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
@@ -288,13 +291,18 @@ class Lava {
   /** The GPU went away: no backdrop until the app reloads, and solid panels. */
   private readonly onLost = () => this.dispose();
 
-  private readonly invalidate = () => {
-    this.dirty = true;
-    this.schedule();
-  };
+  private readonly invalidate = () => this.schedule();
 
   private schedule(): void {
     if (!this.raf && !this.dead) this.raf = requestAnimationFrame(this.tick);
+  }
+
+  private later(ms: number): void {
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => {
+      this.timer = 0;
+      this.schedule();
+    }, ms);
   }
 
   private readonly tick = (now: number) => {
@@ -303,18 +311,12 @@ class Lava {
     this.groups = prune(this.groups, now, still);
     if (this.groups.length === 0) {
       this.renderer.draw([]);
-      this.dirty = false;
       return;
     }
-    const busy = !settled(this.groups, now, still);
-    const gap = document.hasFocus() ? DRIFT_MS : DRIFT_BACKGROUND_MS;
-    if (busy || this.dirty || (!still && now - this.last >= gap)) {
-      this.renderer.draw(frame(this.groups, now, windowSize(), still));
-      this.last = now;
-      this.dirty = false;
-    }
+    this.renderer.draw(frame(this.groups, now, windowSize(), still));
+    if (!settled(this.groups, now, still)) this.schedule();
     // reduced motion: nothing changes once the fade ends
-    if (busy || !still) this.schedule();
+    else if (!still) this.later(document.hasFocus() ? DRIFT_MS : DRIFT_BACKGROUND_MS);
   };
 }
 

@@ -1,7 +1,7 @@
 /* Server backdrop (components/LavaBackdrop.tsx, docs/design.md "Server backdrop"). The canvas
    sits under every panel. While a server is open, data-lava (the style) on <html> turns the panels
-   see-through: the side panels more than the messages, so text stays easy to read, and the
-   Floating backdrop fully. The veils are registered so they ease in with the burst and back
+   see-through, the Floating backdrop most. The veils keep --text-2 at 4.5:1 or more over the
+   brightest blob in both themes. The veils are registered so they ease in with the burst and back
    with the pull back; with all three at 100% the panels look as they do without it. */
 
 @property --veil-main {
@@ -30,15 +30,15 @@
 }
 
 :root[data-lava] {
-  --veil-main: 74%;
-  --veil-side: 56%;
-  --veil-back: 0%;
+  --veil-main: 78%;
+  --veil-side: 74%;
+  --veil-back: 30%;
 }
 
 /* Dithered pixels are busier than a blur behind text: the panels stay more solid. */
 :root[data-lava="pixel"] {
-  --veil-main: 84%;
-  --veil-side: 70%;
+  --veil-main: 86%;
+  --veil-side: 80%;
 }
 
 .lava {
