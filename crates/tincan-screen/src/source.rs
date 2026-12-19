@@ -56,6 +56,23 @@ pub struct ScreenSource {
 /// Tincan's own windows (process `tincan.exe` or this process). If windows
 /// cannot be enumerated the displays are still returned.
 pub async fn sources() -> Result<Vec<ScreenSource>> {
+    #[cfg(target_os = "macos")]
+    {
+        // ScreenCaptureKit's completion blocks make these futures !Send, and callers
+        // hold them across awaits on the multi-threaded runtime: run them on a
+        // blocking thread of their own.
+        let rt = tokio::runtime::Handle::current();
+        tokio::task::spawn_blocking(move || rt.block_on(list_sources()))
+            .await
+            .map_err(|e| Error::Capture(e.to_string()))?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        list_sources().await
+    }
+}
+
+async fn list_sources() -> Result<Vec<ScreenSource>> {
     let displays = capture::displays().await.map_err(Error::from_capture)?;
     let count = displays.len();
     let mut out: Vec<ScreenSource> = displays
