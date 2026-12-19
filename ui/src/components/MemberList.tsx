@@ -1,7 +1,7 @@
-// Right panel: who is in the server, online first. The shell's right slot sets the width
+// Right panel: who is in the server, online first; hosting nodes in their own card under it. The shell's right slot sets the width
 // and holds the grab bar.
 
-import { ChevronRight, MessageSquare, Phone, Plus, Server, Trash2, UserMinus } from "lucide-react";
+import { ChevronUp, MessageSquare, Phone, Plus, Server, Trash2, UserMinus } from "lucide-react";
 import { memo, useId, useMemo, useState } from "react";
 import type { Member, ServerId } from "../api/types";
 import { kickMember, messageUser, openDialog, removeHostingNode, startCall } from "../store/actions";
@@ -136,22 +136,20 @@ const NodeRow = memo(function NodeRow({ m, serverId, canRemove }: { m: Member; s
   );
 });
 
-/** Hosting nodes, pinned under the member list. Collapsed until opened. */
-function NodeGroup({ serverId, nodes, isOwner }: { serverId: ServerId; nodes: Member[]; isOwner: boolean }) {
+/** The server's hosting nodes: a card under the member list, level with the composer.
+ *  Collapsed until opened; it opens upward so the header stays in line. */
+export function NodesCard({ serverId }: { serverId: ServerId }) {
+  const members = useStore((s) => s.members[serverId] ?? EMPTY);
+  const isOwner = useStore((s) => s.servers.find((x) => x.id === serverId)?.isOwner ?? false);
+  const nodes = useMemo(() => members.filter((m) => m.isNode).sort((a, b) => a.name.localeCompare(b.name)), [members]);
   const [open, setOpen] = useState(false);
   const listId = useId();
+  if (nodes.length === 0 && !isOwner) return null;
   const online = nodes.filter((m) => m.online).length;
   return (
-    <section className="member-nodes">
-      <button type="button" className="member-nodes-head" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
-        <ChevronRight size={ICON_SM} className="member-nodes-chevron" aria-hidden="true" />
-        Nodes{" "}
-        <span className="faint">
-          {online}/{nodes.length}
-        </span>
-      </button>
+    <section className="right-foot nodes-card" aria-label="Nodes">
       {open && (
-        <div id={listId} className="member-nodes-body">
+        <div id={listId} className="nodes-card-body">
           {nodes.length > 0 ? (
             <ul>
               {nodes.map((m) => (
@@ -159,10 +157,10 @@ function NodeGroup({ serverId, nodes, isOwner }: { serverId: ServerId; nodes: Me
               ))}
             </ul>
           ) : (
-            <p className="member-nodes-empty muted">No nodes yet.</p>
+            <p className="nodes-card-empty muted">No nodes yet.</p>
           )}
           {isOwner && (
-            <button type="button" className="member-row member-nodes-add" onClick={() => openDialog({ kind: "hosting-nodes", serverId })}>
+            <button type="button" className="member-row nodes-card-add" onClick={() => openDialog({ kind: "hosting-nodes", serverId })}>
               <span className="node-icon" aria-hidden="true">
                 <Plus size={16} />
               </span>
@@ -171,6 +169,14 @@ function NodeGroup({ serverId, nodes, isOwner }: { serverId: ServerId; nodes: Me
           )}
         </div>
       )}
+      <button type="button" className="nodes-card-head" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
+        <Server size={ICON_SM} aria-hidden="true" />
+        <span className="nodes-card-title">Nodes</span>
+        <span className="faint">
+          {online}/{nodes.length}
+        </span>
+        <ChevronUp size={ICON_SM} className="nodes-card-chevron" aria-hidden="true" />
+      </button>
     </section>
   );
 }
@@ -180,14 +186,10 @@ export function MemberList({ serverId }: { serverId: ServerId }) {
   const meId = useStore((s) => s.me?.userId);
   const busy = useStore((s) => s.call !== null || s.voice?.kind === "call");
   const isOwner = useStore((s) => s.servers.find((x) => x.id === serverId)?.isOwner ?? false);
-  const [online, offline, nodes] = useMemo(() => {
+  const [online, offline] = useMemo(() => {
     const byName = (a: Member, b: Member) => a.name.localeCompare(b.name);
     const people = members.filter((m) => !m.isNode);
-    return [
-      people.filter((m) => m.online).sort(byName),
-      people.filter((m) => !m.online).sort(byName),
-      members.filter((m) => m.isNode).sort(byName),
-    ];
+    return [people.filter((m) => m.online).sort(byName), people.filter((m) => !m.online).sort(byName)];
   }, [members]);
 
   return (
@@ -218,7 +220,6 @@ export function MemberList({ serverId }: { serverId: ServerId }) {
           </section>
         )}
       </div>
-      {(nodes.length > 0 || isOwner) && <NodeGroup serverId={serverId} nodes={nodes} isOwner={isOwner} />}
     </aside>
   );
 }

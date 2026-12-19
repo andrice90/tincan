@@ -16,7 +16,7 @@
 
 /* ---------------------------------------------------------------- cards */
 
-:root[data-layout="floating"] :is(.rail, .side-card, .sidebar-foot, .content-card, .composer-slot, .right-card, .right-composer) {
+:root[data-layout="floating"] :is(.rail, .side-card, .sidebar-foot, .content-card, .composer-slot, .right-card, .right-composer, .right-foot) {
   border-radius: var(--r-float);
   box-shadow: var(--shadow-float);
 }
@@ -93,7 +93,7 @@
   margin-bottom: var(--sp-2);
 }
 
-/* Right column: the member list, or a voice room's chat over its own composer card. */
+/* Right column: the member list over the nodes card, or a voice room's chat over its own composer card. */
 :root[data-layout="floating"] .right-col {
   flex: 1;
   min-width: 0;
@@ -119,6 +119,12 @@
   flex: none;
   margin-top: var(--gap-float);
   background: var(--bg-main);
+}
+
+:root[data-layout="floating"] .right-foot {
+  margin-top: var(--gap-float);
+  border-top: 0;
+  overflow: hidden;
 }
 
 :root[data-layout="floating"] :is(.right-card, .right-composer) > * {

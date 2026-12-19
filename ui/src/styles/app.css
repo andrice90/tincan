@@ -1000,6 +1000,7 @@ html:has(.resize-handle.is-dragging) {
   position: relative;
   flex: 0 1 auto;
   display: flex;
+  flex-direction: column;
   width: var(--right-w);
   min-width: var(--right-min);
   min-height: 0;
@@ -1101,47 +1102,55 @@ button.member-row:hover {
   white-space: nowrap;
 }
 
-/* Hosting nodes, pinned under the member list */
-.member-nodes {
+/* Hosting nodes: a card under the member list (Classic: a panel with a rule above).
+   The header is 52 px, the height of the composer and account cards. */
+.nodes-card {
   flex: none;
+  display: flex;
+  flex-direction: column;
   padding: var(--sp-2);
   border-top: 1px solid var(--border);
+  background: var(--bg-side);
 }
 
-.member-nodes-head {
+.nodes-card-head {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   width: 100%;
-  padding: var(--sp-1) var(--sp-2);
+  height: 36px;
+  padding: 0 var(--sp-2);
   border-radius: var(--r-control);
-  font-size: var(--fs-12);
-  font-weight: 600;
-  color: var(--text-3);
+  color: var(--text-2);
   text-align: left;
   transition: background-color var(--ease), color var(--ease);
 }
 
-.member-nodes-head:hover {
+.nodes-card-head:hover {
   background: var(--bg-hover);
-  color: var(--text-2);
+  color: var(--text-1);
 }
 
-.member-nodes-chevron {
+.nodes-card-title {
+  font-weight: 600;
+}
+
+.nodes-card-chevron {
+  margin-left: auto;
   transition: transform var(--ease);
 }
 
-.member-nodes-head[aria-expanded="true"] .member-nodes-chevron {
-  transform: rotate(90deg);
+.nodes-card-head[aria-expanded="true"] .nodes-card-chevron {
+  transform: rotate(180deg);
 }
 
-.member-nodes-body {
+.nodes-card-body {
   max-height: 40vh;
-  margin-top: var(--sp-1);
+  margin-bottom: var(--sp-1);
   overflow-y: auto;
 }
 
-.member-nodes ul {
+.nodes-card ul {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1167,19 +1176,19 @@ button.member-row:hover {
   white-space: nowrap;
 }
 
-.member-nodes li.is-offline .member-row {
+.nodes-card li.is-offline .member-row {
   color: var(--text-3);
 }
 
-.member-nodes li.is-offline .node-icon {
+.nodes-card li.is-offline .node-icon {
   opacity: 0.5;
 }
 
-.member-nodes-add {
+.nodes-card-add {
   color: var(--text-2);
 }
 
-.member-nodes-empty {
+.nodes-card-empty {
   margin: 0;
   padding: var(--sp-2);
   font-size: var(--fs-12);

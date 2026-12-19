@@ -1,6 +1,6 @@
 // Main window layout: rail, sidebar (channel or DM list, then the account card with the
 // call panel and user panel), content with the composer slot under it, and the right slot
-// (member list, or in Floating a voice room's chat over its composer card). Classic draws these as flat panels;
+// (member list over the nodes card, or in Floating a voice room's chat over its composer card). Classic draws these as flat panels;
 // Floating (data-layout on <html>) draws each as a card. The slots stay mounted so their
 // contents can animate closed (components/Presence.tsx); in Classic they close at once.
 
@@ -9,7 +9,7 @@ import { CallPanel, useCallState } from "../components/CallPanel";
 import { ChannelSidebar } from "../components/ChannelSidebar";
 import { ChannelChat, DmChat, DockedComposer } from "../components/ChatView";
 import { DmSidebar } from "../components/DmSidebar";
-import { MemberList } from "../components/MemberList";
+import { MemberList, NodesCard } from "../components/MemberList";
 import { usePresence, type Shown } from "../components/Presence";
 import { ResizeHandle, usePanelWidth } from "../components/ResizeHandle";
 import { ServerRail } from "../components/ServerRail";
@@ -135,6 +135,7 @@ export function Shell() {
             {rightPanelNow?.kind === "members" && <MemberList serverId={rightPanelNow.serverId} />}
             {rightPanelNow?.kind === "room-chat" && <RoomChatPanel serverId={rightPanelNow.serverId} channelId={rightPanelNow.channelId} />}
           </div>
+          {rightPanelNow?.kind === "members" && <NodesCard serverId={rightPanelNow.serverId} />}
           {rightPanelNow?.kind === "room-chat" && (
             <div className="right-composer">
               <DockedComposer spot={rightPanelNow.composer} />
