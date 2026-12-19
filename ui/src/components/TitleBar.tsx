@@ -42,7 +42,7 @@ export function TitleBar() {
   return (
     <header className="titlebar" data-tauri-drag-region="deep">
       <div className="titlebar-title">
-        <img src="/icon.svg" alt="" width={16} height={16} draggable={false} />
+        <img src="/icon-16.svg" alt="" width={16} height={16} draggable={false} />
         <span>Tincan</span>
       </div>
       <div className="titlebar-buttons">

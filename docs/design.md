@@ -121,4 +121,4 @@ Lucide (tree-shaken, only the icons used). Icon buttons always carry `aria-label
 
 ## App icon
 
-Two tin cans joined by a slack string, flat, one colour on transparent. Source in `src-tauri/icons/icon.svg`.
+A tin can on its string sending out three sound waves, drawn in the accent colour (`#e0784f`) on a dark rounded square (`#1e1f24`). Source in `src-tauri/icons/icon.svg`. `icon-small.svg` (no ribs, heavier lines, two waves) is used at 24 to 48 px and `icon-16.svg` (solid can, one wave) at 16 px. The PNGs and `icon.ico` are rendered from these.
