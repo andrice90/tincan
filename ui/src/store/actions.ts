@@ -18,6 +18,7 @@ import type {
   UserId,
   VoiceSession,
 } from "../api/types";
+import { saveBackdrop, type Backdrop } from "../lib/lava";
 import { browserStorage, saveLayout, type Layout } from "../lib/layout";
 import { leaveCommand } from "./calls";
 import { roomChatClick, shownChat } from "./chatView";
@@ -584,6 +585,12 @@ export function setFullStage(on: boolean): void {
 export function setLayout(layout: Layout): void {
   patch({ layout });
   saveLayout(browserStorage(), layout);
+}
+
+/** Sets the server backdrop (off, blur or pixel art) and saves the choice. */
+export function setBackdrop(backdrop: Backdrop): void {
+  patch({ backdrop });
+  saveBackdrop(browserStorage(), backdrop);
 }
 
 // ------------------------------------------------------------------ profile and servers

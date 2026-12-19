@@ -315,6 +315,7 @@ function addMessages(convId: ConvId, channelId: ChannelId | null, base: number, 
 /** Sample images (data URLs stand in for `http://tincan.localhost/file/<hash>`). */
 const SAMPLE_AVATARS = new Map<UserId, string>();
 const SAMPLE_ICON = sampleImage("#3f7a7a", "#e0784f", true);
+const SAMPLE_ICON_2 = sampleImage("#5b3f8f", "#d9b23a");
 
 /** A small SVG as a data URL: two overlapping shapes on a coloured ground. */
 function sampleImage(bg: string, fg: string, square = false): string {
@@ -500,7 +501,7 @@ function seed(): void {
         : { state: "hosting", hostId: people.sam.id, hostName: "Sam", path: "none", rttMs: null },
       unread: true,
       onlineCount: FLAG_REMOVED ? 1 : 2,
-      icon: null,
+      icon: SAMPLE_ICON_2,
       removed: FLAG_REMOVED,
     },
     channels: [bcGeneral, bcList, bcRoom],

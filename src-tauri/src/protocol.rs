@@ -4,7 +4,9 @@
 //! with `use_https_scheme`, which this app never enables), so `file_url` returns
 //! `http://tincan.localhost/file/<hashHex>`. The page itself is served from another origin
 //! (`http://tauri.localhost`, or the Vite dev server) and runs with COEP `require-corp`, so
-//! every file response carries `Cross-Origin-Resource-Policy: cross-origin`.
+//! every file response carries `Cross-Origin-Resource-Policy: cross-origin`. It also allows
+//! CORS reads from any origin, so the page can read a server icon's pixels for its backdrop
+//! colours; only this app's own webview can reach the scheme.
 
 use tauri::http::{Method, Request, Response, StatusCode, header};
 use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder};
@@ -45,6 +47,7 @@ pub fn file_response(bytes: Vec<u8>, mime: &str, head: bool) -> Response<Vec<u8>
         .header(header::CONTENT_TYPE, mime)
         .header(header::CONTENT_LENGTH, len)
         .header("Cross-Origin-Resource-Policy", "cross-origin")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .header(header::CACHE_CONTROL, IMMUTABLE)
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         // a blob opened as a document (it never should be) runs nothing
@@ -121,6 +124,7 @@ mod tests {
         assert_eq!(h["content-type"], "image/png");
         assert_eq!(h["content-length"], "3");
         assert_eq!(h["cross-origin-resource-policy"], "cross-origin");
+        assert_eq!(h["access-control-allow-origin"], "*");
         assert!(h["cache-control"].to_str().unwrap().contains("immutable"));
         assert_eq!(h["x-content-type-options"], "nosniff");
         assert_eq!(r.body(), &vec![1, 2, 3]);

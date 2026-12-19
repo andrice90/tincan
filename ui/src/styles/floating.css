@@ -4,14 +4,18 @@
    wrappers that animate stay mounted (Shell.tsx), so a close animates like an open.
    Under prefers-reduced-motion --motion-panel is 0 and the JS close delay is 0 too. */
 
-:root[data-layout="floating"] body,
-:root[data-layout="floating"] .titlebar {
+:root[data-layout="floating"] body {
   background: var(--bg-backdrop);
+}
+
+/* Over the body's backdrop; see-through under the server backdrop (lava.css). */
+:root[data-layout="floating"] .titlebar {
+  background: color-mix(in srgb, var(--bg-backdrop) var(--veil-back), transparent);
 }
 
 :root[data-layout="floating"] .shell {
   padding: 0 var(--gap-float) var(--gap-float);
-  background: var(--bg-backdrop);
+  background: color-mix(in srgb, var(--bg-backdrop) var(--veil-back), transparent);
 }
 
 /* ---------------------------------------------------------------- cards */
@@ -23,7 +27,7 @@
 
 /* Server rail */
 :root[data-layout="floating"] .rail {
-  background: var(--bg-side);
+  background: color-mix(in srgb, var(--bg-side) var(--veil-side), transparent);
 }
 
 :root[data-layout="floating"] .rail-btn:not([aria-current="page"]) {
@@ -47,7 +51,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg-side);
+  background: color-mix(in srgb, var(--bg-side) var(--veil-side), transparent);
 }
 
 :root[data-layout="floating"] .sidebar-foot {
@@ -57,7 +61,7 @@
   margin-top: var(--gap-float);
   border-top: 0;
   overflow: hidden;
-  background: var(--bg-side);
+  background: color-mix(in srgb, var(--bg-side) var(--veil-side), transparent);
 }
 
 :root[data-layout="floating"] .user-panel {
@@ -79,7 +83,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg-main);
+  background: color-mix(in srgb, var(--bg-main) var(--veil-main), transparent);
 }
 
 /* The card is the composer's box: the content's composer card, and the room chat's. */
@@ -112,13 +116,18 @@
 :root[data-layout="floating"] .right-card {
   flex: 1;
   min-height: 0;
-  background: var(--bg-side);
+  background: color-mix(in srgb, var(--bg-side) var(--veil-side), transparent);
+}
+
+/* The card is the member list's background. */
+:root[data-layout="floating"] .right-card .members {
+  background: none;
 }
 
 :root[data-layout="floating"] .right-composer {
   flex: none;
   margin-top: var(--gap-float);
-  background: var(--bg-main);
+  background: color-mix(in srgb, var(--bg-main) var(--veil-main), transparent);
 }
 
 :root[data-layout="floating"] .right-foot {
@@ -163,7 +172,7 @@
 :root[data-layout="floating"] .composer-slot {
   flex: none;
   margin-top: 0;
-  background: var(--bg-main);
+  background: color-mix(in srgb, var(--bg-main) var(--veil-main), transparent);
   transition:
     grid-template-rows var(--motion-panel),
     margin-top var(--motion-panel);

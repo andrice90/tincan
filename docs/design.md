@@ -37,7 +37,7 @@ Type: `"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif` (ships with 
 
 Spacing: 4px scale (4, 8, 12, 16, 20, 24, 32). Radius: 6px controls, 8px cards and tiles, 12px server icons and Floating layout cards (`--r-float`), 50% avatars. Floating gap: 8px (`--gap-float`).
 
-Motion: `transition: background-color 120ms ease-out, color 120ms ease-out`. No entrance animations. Speaking ring fades in 80ms. The Floating layout adds one more: panels opening and closing (see below).
+Motion: `transition: background-color 120ms ease-out, color 120ms ease-out`. No entrance animations. Speaking ring fades in 80ms. The Floating layout adds one more: panels opening and closing (see below). The server backdrop is the one exception to "no entrance animations": opening a server bursts its colours out of its rail button (see "Server backdrop").
 
 ## Window layout
 
@@ -99,6 +99,15 @@ A second layout, picked in Settings > Appearance > Layout: "Floating" (the defau
   
   What closes stays on screen, inert, until its transition ends, then unmounts. Under `prefers-reduced-motion` every change is instant. Classic keeps no motion: its panels open and close at once, as before.
 
+## Server backdrop
+
+While a server is open, soft blobs in its icon's colours drift behind the panels, like a lava lamp. Settings > Appearance > Server backdrop: "Off", "Blur" (the default) or "Pixelated". Saved on this PC (`localStorage` key `tincan.backdrop`, per profile), like the layout. `src/lib/lava.ts` holds the logic and its tests, `src/components/LavaBackdrop.tsx` draws it, `src/styles/lava.css` holds the rules.
+
+- **Colours.** Three per server: the icon's strongest hues, most used first, with saturation 50 to 88% and lightness 48 to 64% so they show on both themes. One hue gets two neighbours; a black and white icon gets greys; a server with no icon gets three neighbouring hues picked from its id. Icons are read from the `tincan` scheme with CORS (it sends `Access-Control-Allow-Origin: *`); if they can't be read, the id colours stand in.
+- **Motion.** Opening a server: its three blobs burst out of its rail button one after another (150ms apart, 1.7s each) and curve out to the middle of the window, then drift on slow waves (22 to 50s periods), more up and down than across, swelling, turning and stretching. Leaving it: they spiral back into its rail button (650ms, accelerating). Switching servers: the old ones go back in, and the new ones burst 320ms later. Direct messages and Add a server have no backdrop. Under `prefers-reduced-motion` the blobs never move: they fade in and out (300ms) where they rest.
+- **Looks.** One WebGL canvas fixed under everything (`z-index: -1`). Blur draws at 1/8 of the window and the browser smooths it up, so the falloff is the blur. Pixelated draws at 3 CSS px per pixel (a whole number of device pixels), shades each blob in four steps through an 8x8 Bayer dither, picks one blob's colour per pixel through a second dither, and keeps the pixels square. 30 frames a second while the blobs drift, 12 when the window is in the background, every frame while they burst or leave, none when the window is hidden or no server is open. No WebGL, or a lost GPU: no backdrop, solid panels.
+- **Panels.** While a server is open, `data-lava` (`blur` or `pixel`) on `<html>` makes the panels see-through: side panels (rail, channel, account, member list, nodes, titlebar in Classic) at 56% and the content and composer at 74% in Blur; 70% and 84% in Pixelated, whose dither is busier behind text. The Floating backdrop (titlebar and the space around the cards) goes fully clear. The three percentages are registered custom properties (`--veil-side`, `--veil-main`, `--veil-back`, 100% otherwise) that ease over 650ms with the burst and the pull back. Dialogs, menus, inputs, the voice stage and screen shares stay solid.
+
 ## Screens
 
 1. **Welcome** (first launch only). Heading "Pick a display name", one input, "Continue". Identity keys are generated silently.
@@ -113,7 +122,7 @@ A second layout, picked in Settings > Appearance > Layout: "Floating" (the defau
 7. **Invite dialog.** The invite code in a read-only field and "Copy invite".
 8. **Join dialog.** Paste field, "Join server". Error states say what failed and what to do.
 8b. **Crop image.** Opened after picking an image for "Change avatar" (Settings, Profile) or "Change icon" (the owner's server menu, which also has "Remove icon"). A 280px square viewport with the final shape outlined and everything outside it dimmed: a circle for avatars, the rail's rounded square (12/44 of the side) for server icons. Drag (pointer or touch) or the arrow keys move the image (Shift moves further); the "Zoom" slider, the wheel and +/- zoom from 1x (the shape just covered) to 4x. The image always covers the shape. Cancel and Save; Save renders the visible crop to 128x128 and encodes WebP under 64 KB (PNG at falling sizes when WebP is unavailable). Escape cancels and returns to where the picker was opened.
-9. **Settings.** Profile (avatar with "Change avatar" and "Remove", name), Voice (input, output, input level meter, noise suppression, echo cancellation), Files (download folder), Network (connection status, custom relay URL), Appearance (theme: Match Windows, Dark, Light; layout: Classic, Floating).
+9. **Settings.** Profile (avatar with "Change avatar" and "Remove", name), Voice (input, output, input level meter, noise suppression, echo cancellation), Files (download folder), Network (connection status, custom relay URL), Appearance (theme: Match Windows, Dark, Light; layout: Classic, Floating; server backdrop: Off, Blur, Pixelated).
 
 ## Icons
 

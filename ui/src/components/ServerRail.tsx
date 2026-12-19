@@ -13,6 +13,7 @@ const ServerButton = memo(function ServerButton({ server, selected }: { server: 
     <button
       type="button"
       className="rail-btn"
+      data-server-id={server.id}
       aria-current={selected ? "page" : undefined}
       aria-label={server.unread ? `${server.name}, unread messages` : server.name}
       title={server.name}

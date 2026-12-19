@@ -25,6 +25,7 @@ import type {
   VoiceSession,
 } from "../api/types";
 import { buildAvatarIndex } from "../lib/avatars";
+import { loadBackdrop, type Backdrop } from "../lib/lava";
 import { browserStorage, loadLayout, type Layout } from "../lib/layout";
 import { buildNameIndex, sharesName, type NameIndex } from "../lib/names";
 
@@ -113,6 +114,8 @@ export interface State {
   fullStage: boolean;
   /** Classic or Floating window layout, saved per profile (lib/layout.ts). */
   layout: Layout;
+  /** Server backdrop: off, blur or pixel art, saved per profile (lib/lava.ts). */
+  backdrop: Backdrop;
   dialog: DialogState | null;
   toasts: Toast[];
 }
@@ -140,6 +143,7 @@ const initial: State = {
   roomChatPanel: false,
   fullStage: false,
   layout: loadLayout(browserStorage()),
+  backdrop: loadBackdrop(browserStorage()),
   dialog: null,
   toasts: [],
 };

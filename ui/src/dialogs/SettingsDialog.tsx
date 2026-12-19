@@ -7,9 +7,10 @@ import { CopyButton } from "../components/CopyButton";
 import { Modal } from "../components/Modal";
 import { hostLine } from "../components/ChannelSidebar";
 import { formatBytes } from "../lib/format";
+import { BACKDROPS, type Backdrop } from "../lib/lava";
 import { LAYOUTS, type Layout } from "../lib/layout";
 import { Avatar } from "../components/common";
-import { closeDialog, pickImageFor, saveSettings, setAvatar, setLayout, setName } from "../store/actions";
+import { closeDialog, pickImageFor, saveSettings, setAvatar, setBackdrop, setLayout, setName } from "../store/actions";
 import { useStore, type SettingsTab } from "../store/store";
 import { connStatus, debounced, fetchLimitOptions } from "./settingsLogic";
 
@@ -501,6 +502,7 @@ function AppearanceTab({ settings, save }: { settings: Settings; save: (c: Parti
         </div>
       </div>
       <LayoutField />
+      <BackdropField />
     </>
   );
 }
@@ -519,6 +521,27 @@ function LayoutField() {
         {LAYOUTS.map((id) => (
           <button key={id} type="button" role="radio" aria-checked={layout === id} onClick={() => setLayout(id)}>
             {LAYOUT_LABELS[id]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const BACKDROP_LABELS: Record<Backdrop, string> = { off: "Off", blur: "Blur", pixel: "Pixelated" };
+
+/** The open server's colours behind the panels. Saved on this PC, like the layout. */
+function BackdropField() {
+  const backdrop = useStore((s) => s.backdrop);
+  return (
+    <div className="field">
+      <span className="field-label" id="backdrop-label">
+        Server backdrop
+      </span>
+      <div className="segmented" role="radiogroup" aria-labelledby="backdrop-label">
+        {BACKDROPS.map((id) => (
+          <button key={id} type="button" role="radio" aria-checked={backdrop === id} onClick={() => setBackdrop(id)}>
+            {BACKDROP_LABELS[id]}
           </button>
         ))}
       </div>

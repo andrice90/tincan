@@ -9,6 +9,7 @@ import { CallPanel, useCallState } from "../components/CallPanel";
 import { ChannelSidebar } from "../components/ChannelSidebar";
 import { ChannelChat, DmChat, DockedComposer } from "../components/ChatView";
 import { DmSidebar } from "../components/DmSidebar";
+import { LavaBackdrop } from "../components/LavaBackdrop";
 import { MemberList, NodesCard } from "../components/MemberList";
 import { usePresence, type Shown } from "../components/Presence";
 import { ResizeHandle, usePanelWidth } from "../components/ResizeHandle";
@@ -102,6 +103,7 @@ export function Shell() {
 
   return (
     <div className="shell">
+      <LavaBackdrop />
       <ServerRail />
       <aside className="sidebar" style={{ width: sideWidth.width }}>
         <div className="side-card">{server ? <ChannelSidebar server={server} /> : <DmSidebar />}</div>

@@ -50,7 +50,7 @@
   display: flex;
   align-items: stretch;
   height: var(--titlebar-h);
-  background: var(--bg-rail);
+  background: color-mix(in srgb, var(--bg-rail) var(--veil-side), transparent);
 }
 
 .titlebar-title {
@@ -118,6 +118,11 @@
   background: var(--bg-main);
 }
 
+/* Inside the content panel the panel is its background (see-through under the server backdrop). */
+.main .center-screen {
+  background: none;
+}
+
 .center-card {
   display: grid;
   gap: var(--sp-5);
@@ -149,7 +154,7 @@
   align-items: center;
   gap: var(--sp-2);
   padding: var(--sp-3) 0;
-  background: var(--bg-rail);
+  background: color-mix(in srgb, var(--bg-rail) var(--veil-side), transparent);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -228,7 +233,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--bg-side);
+  background: color-mix(in srgb, var(--bg-side) var(--veil-side), transparent);
 }
 
 /* Grab bar on a panel edge that faces the content. The hit area stays off the panel's
@@ -550,7 +555,7 @@ html:has(.resize-handle.is-dragging) {
   gap: var(--sp-2);
   height: 52px;
   padding: 0 var(--sp-2) 0 var(--sp-4);
-  background: var(--bg-rail);
+  background: color-mix(in srgb, var(--bg-rail) var(--veil-side), transparent);
 }
 
 .user-panel-name {
@@ -654,7 +659,7 @@ html:has(.resize-handle.is-dragging) {
   min-width: 276px;
   display: flex;
   flex-direction: column;
-  background: var(--bg-main);
+  background: color-mix(in srgb, var(--bg-main) var(--veil-main), transparent);
 }
 
 .main-header {
@@ -1016,7 +1021,7 @@ html:has(.resize-handle.is-dragging) {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--bg-side);
+  background: color-mix(in srgb, var(--bg-side) var(--veil-side), transparent);
 }
 
 .members-scroll {
@@ -1110,7 +1115,7 @@ button.member-row:hover {
   flex-direction: column;
   padding: var(--sp-2);
   border-top: 1px solid var(--border);
-  background: var(--bg-side);
+  background: color-mix(in srgb, var(--bg-side) var(--veil-side), transparent);
 }
 
 .nodes-card-head {

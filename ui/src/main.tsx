@@ -4,6 +4,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/app.css";
 import "./styles/floating.css";
+import "./styles/lava.css";
 import { App } from "./App";
 import { installNativeMenuGuard } from "./lib/nativeMenu";
 import { getState } from "./store/store";
