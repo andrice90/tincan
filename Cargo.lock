@@ -7592,6 +7592,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "tincan-node"
+version = "0.2.1"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "parking_lot",
+ "postcard",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tincan-core",
+ "tincan-files",
+ "tincan-net",
+ "tincan-store",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "tincan-screen"
 version = "0.2.1"
 dependencies = [

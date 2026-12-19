@@ -220,10 +220,35 @@ impl Proactive {
     /// True if a proactive migration should start now: no voice room active, `best` beats
     /// `current` by the margin continuously for `hold`, and `interval` passed since the last
     /// migration.
+    #[cfg(test)]
     pub fn evaluate(&mut self, now: Instant, voice_active: bool, best: Option<u32>, current: u32, hold: Duration, interval: Duration) -> bool {
+        self.evaluate_with(now, voice_active, best, current, hold, interval, None)
+    }
+
+    /// [`Proactive::evaluate`], where `node_hold` is set when the best candidate is a hosting
+    /// node and I am not one: then it only has to stay the best (and no voice room be active)
+    /// for `node_hold`, with no margin and no minimum interval, so hosting goes back to a node
+    /// soon after it comes back online.
+    #[allow(clippy::too_many_arguments)]
+    pub fn evaluate_with(
+        &mut self,
+        now: Instant,
+        voice_active: bool,
+        best: Option<u32>,
+        current: u32,
+        hold: Duration,
+        interval: Duration,
+        node_hold: Option<Duration>,
+    ) -> bool {
         if voice_active {
             self.better_since = None;
             return false;
+        }
+        if let (Some(node_hold), Some(b)) = (node_hold, best)
+            && b > current
+        {
+            let since = *self.better_since.get_or_insert(now);
+            return now.duration_since(since) >= node_hold;
         }
         match best {
             Some(b) if election::beats_by_margin(b, current) => {
@@ -505,7 +530,8 @@ impl HostState {
     }
 
     /// Election candidates (members only).
-    fn candidates(&self) -> Vec<Candidate> {
+    fn candidates(&self, ctx: &Ctx) -> Vec<Candidate> {
+        let nodes: HashSet<UserId> = ctx.replica.lock().state.active_hosting_nodes().into_iter().collect();
         self.links
             .iter()
             .map(|(u, m)| Candidate {
@@ -516,9 +542,13 @@ impl HostState {
                 rtt_ms: m.path.rtt_ms.unwrap_or(1000),
                 hosting_ok: m.status.hosting_ok,
                 synced: m.status.synced,
+                node: nodes.contains(u),
             })
             .collect()
     }
+
+    /// Am I a hosting node of this server?
+    fn i_am_node(ctx: &Ctx) -> bool { ctx.replica.lock().state.is_hosting_node(&ctx.me) }
 
     /// My own election score as host.
     fn my_score(&self, ctx: &Ctx) -> u32 {
@@ -531,6 +561,7 @@ impl HostState {
             rtt_ms: 0,
             hosting_ok: ctx.net.allow_hosting(),
             synced: true,
+            node: Self::i_am_node(ctx),
         })
     }
 
@@ -636,7 +667,7 @@ impl HostState {
             rev: self.rev,
             host: ctx.me,
             online,
-            succession: election::succession(&self.candidates()),
+            succession: election::succession(&self.candidates(ctx)),
         }
     }
 
@@ -1902,11 +1933,20 @@ pub(super) fn on_timer(s: &mut Session, now: Instant) -> Next {
                 h.last_proactive = now;
                 let roster = h.build_roster(&s.ctx, false);
                 let voice_active = roster.online.iter().any(|e| e.voice.is_some());
-                let cands = h.candidates();
-                let best = roster.succession.first().and_then(|u| cands.iter().find(|c| c.user == *u)).map(election::score);
+                let cands = h.candidates(&s.ctx);
+                let best_cand = roster.succession.first().and_then(|u| cands.iter().find(|c| c.user == *u));
+                let best = best_cand.map(election::score);
                 let current = h.my_score(&s.ctx);
-                if h.proactive.evaluate(now, voice_active, best, current, t.proactive_hold, t.proactive_interval) {
-                    tracing::info!(server = %s.ctx.server.short(), "a more stable member is online: migrating");
+                // A hosting node takes over from a member host quickly; between two nodes (or
+                // two members) the usual hysteresis applies.
+                let node_takeover = best_cand.is_some_and(|c| c.node) && !HostState::i_am_node(&s.ctx);
+                let node_hold = node_takeover.then_some(t.node_hold);
+                if h.proactive.evaluate_with(now, voice_active, best, current, t.proactive_hold, t.proactive_interval, node_hold) {
+                    if node_takeover {
+                        tracing::info!(server = %s.ctx.server.short(), "a hosting node is online: handing hosting to it");
+                    } else {
+                        tracing::info!(server = %s.ctx.server.short(), "a more stable member is online: migrating");
+                    }
                     return h.start_handoff(&mut s.ctx, AfterHandoff::Member);
                 }
             }
@@ -1914,7 +1954,9 @@ pub(super) fn on_timer(s: &mut Session, now: Instant) -> Next {
     }
     let Role::Host(h) = &mut s.role else { return Next::Stay };
     if h.probe_at <= now {
-        let mut cands: Vec<UserId> = Vec::new();
+        // Hosting nodes first: while a member hosts in their place, finding one hands hosting
+        // back to it.
+        let mut cands: Vec<UserId> = s.ctx.replica.lock().state.active_hosting_nodes();
         if let Ok(peers) = s.ctx.net.storage.peers(&s.ctx.server, super::COLD_OPEN_PEERS) {
             for p in peers {
                 s.ctx.net.learn_hint(&p.user, &p.addr);

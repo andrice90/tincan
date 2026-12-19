@@ -188,6 +188,29 @@ impl Core {
         Ok(())
     }
 
+    /// `add_hosting_node`: the owner pairs a hosting node (its pairing code) with the server.
+    /// The node joins and from then on hosts the server whenever it is online.
+    pub(crate) async fn cmd_add_hosting_node(&self, server: ConvId, code: &str) -> Result<(), String> {
+        let view = self.server_view(&server)?;
+        owner_only(&view, &self.me)?;
+        let ticket = tincan_core::node::NodeTicket::decode(code)
+            .map_err(|_| "That isn't a node pairing code. Copy the code the node prints at start, or run “tincan-node pairing-code” on it.".to_string())?;
+        self.net.attach_node(server, &ticket).await.map_err(net_err)?;
+        self.invalidate_view(&server);
+        self.update_policy();
+        Ok(())
+    }
+
+    /// `remove_hosting_node`: the owner stops using a hosting node for the server. It stays a
+    /// member until removed with `kick_member`.
+    pub(crate) async fn cmd_remove_hosting_node(&self, server: ConvId, user: UserId) -> Result<(), String> {
+        let view = self.server_view(&server)?;
+        owner_only(&view, &self.me)?;
+        self.net.detach_node(server, user).await.map_err(net_err)?;
+        self.invalidate_view(&server);
+        Ok(())
+    }
+
     /// `rename_server`.
     pub(crate) async fn cmd_rename_server(&self, server: ConvId, name: &str) -> Result<(), String> {
         let view = self.server_view(&server)?;

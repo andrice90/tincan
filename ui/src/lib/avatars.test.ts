@@ -5,7 +5,7 @@ import { buildAvatarIndex } from "./avatars";
 const URL = (h: string) => `http://tincan.localhost/file/${h}`;
 
 function member(userId: string, avatar: string | null): Member {
-  return { userId, name: userId, online: true, isHost: false, isOwner: false, voiceChannelId: null, muted: false, deafened: false, sharing: false, speaking: false, avatar };
+  return { userId, name: userId, online: true, isHost: false, isOwner: false, isNode: false, voiceChannelId: null, muted: false, deafened: false, sharing: false, speaking: false, avatar };
 }
 
 test("avatars: every list contributes, missing ones show the initial", () => {

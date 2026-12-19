@@ -1,0 +1,7 @@
+target/
+**/node_modules/
+ui/dist/
+.git/
+docs/
+*.log
+crates/tincan-audio/models/

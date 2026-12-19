@@ -1,10 +1,10 @@
 // Right panel: who is in the server, online first. The shell's right slot sets the width
 // and holds the grab bar.
 
-import { MessageSquare, Phone, UserMinus } from "lucide-react";
+import { MessageSquare, Phone, Server, UserMinus } from "lucide-react";
 import { memo, useMemo } from "react";
 import type { Member, ServerId } from "../api/types";
-import { messageUser, openDialog, startCall } from "../store/actions";
+import { messageUser, openDialog, removeHostingNode, startCall } from "../store/actions";
 import { useStore } from "../store/store";
 import { ICON_SM, PersonName, SpeakingAvatar } from "./common";
 import { Menu, useMenu, type MenuItem } from "./Menu";
@@ -26,12 +26,23 @@ const MemberRow = memo(function MemberRow({
   canRemove: boolean;
 }) {
   const menu = useMenu();
-  const items: MenuItem[] = [
-    { label: "Message", icon: <MessageSquare size={ICON_SM} />, onSelect: () => messageUser(m.userId) },
-    { label: "Call", icon: <Phone size={ICON_SM} />, onSelect: () => startCall(m.userId), disabled: !m.online || !canCall },
-  ];
+  // A hosting node reads no messages and takes no calls.
+  const items: MenuItem[] = m.isNode
+    ? []
+    : [
+        { label: "Message", icon: <MessageSquare size={ICON_SM} />, onSelect: () => messageUser(m.userId) },
+        { label: "Call", icon: <Phone size={ICON_SM} />, onSelect: () => startCall(m.userId), disabled: !m.online || !canCall },
+      ];
+  if (canRemove && m.isNode) {
+    items.push({
+      label: "Stop using as hosting node",
+      icon: <Server size={ICON_SM} />,
+      onSelect: () => void removeHostingNode(serverId, m.userId).catch(() => openDialog({ kind: "hosting-nodes", serverId })),
+    });
+  }
   if (canRemove && !m.isOwner) {
-    items.push("separator", {
+    if (items.length > 0) items.push("separator");
+    items.push({
       label: "Remove from server",
       icon: <UserMinus size={ICON_SM} />,
       danger: true,
@@ -44,8 +55,9 @@ const MemberRow = memo(function MemberRow({
       <span className="member-name" title={m.name}>
         <PersonName userId={m.userId} name={m.name} you={isMe} />
       </span>
-      {(m.isHost || m.isOwner) && (
+      {(m.isHost || m.isOwner || m.isNode) && (
         <span className="member-tags">
+          {m.isNode && <span className="member-tag">Node</span>}
           {m.isHost && <span className="member-tag">Host</span>}
           {m.isOwner && <span className="member-tag">Owner</span>}
         </span>
@@ -54,7 +66,7 @@ const MemberRow = memo(function MemberRow({
   );
   return (
     <li>
-      {isMe ? (
+      {isMe || items.length === 0 ? (
         <div className="member-row">{content}</div>
       ) : (
         <button
@@ -78,7 +90,7 @@ const MemberRow = memo(function MemberRow({
               <span className="menu-head-name truncate">
                 <PersonName userId={m.userId} name={m.name} />
               </span>
-              {!isMe && <PersonVolumes userId={m.userId} />}
+              {!isMe && !m.isNode && <PersonVolumes userId={m.userId} />}
             </>
           }
         />

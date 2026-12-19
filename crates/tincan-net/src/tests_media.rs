@@ -22,7 +22,7 @@ use crate::{CallEnd, CallState, MediaSession, NetError, NetEvent};
 fn audio_pkt(seq: u16) -> Bytes { AudioHeader { track: 0, seq, ts: u32::from(seq) * 960, ..AudioHeader::default() }.packet(b"opus") }
 
 /// Track ids of everything waiting in `rx`.
-fn drain_tracks(rx: &mut mpsc::Receiver<Bytes>) -> Vec<u16> {
+pub(super) fn drain_tracks(rx: &mut mpsc::Receiver<Bytes>) -> Vec<u16> {
     let mut out = Vec::new();
     while let Ok(p) = rx.try_recv() {
         if let Some((h, _)) = AudioHeader::parse(&p) {
@@ -33,7 +33,7 @@ fn drain_tracks(rx: &mut mpsc::Receiver<Bytes>) -> Vec<u16> {
 }
 
 /// Send one packet every 20 ms from `tx` until it closes.
-fn pump_audio(tx: mpsc::Sender<Bytes>) -> tokio::task::JoinHandle<()> {
+pub(super) fn pump_audio(tx: mpsc::Sender<Bytes>) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut seq = 0u16;
         let mut tick = tokio::time::interval(Duration::from_millis(20));
@@ -67,13 +67,13 @@ fn pump_with_sound(tx: mpsc::Sender<Bytes>) -> tokio::task::JoinHandle<()> {
 /// The soundboard track of the member whose voice track is `voice`.
 fn sound_of(voice: u16) -> u16 { (voice & !3) | KIND_SOUND }
 
-fn voice_track(n: &Node) -> u16 { n.net.voice_info().map(|v| v.local_track).unwrap_or(u16::MAX) }
+pub(super) fn voice_track(n: &Node) -> u16 { n.net.voice_info().map(|v| v.local_track).unwrap_or(u16::MAX) }
 
-async fn join_voice(n: &Node, server: ServerId, ch: ChannelId) -> MediaSession {
+pub(super) async fn join_voice(n: &Node, server: ServerId, ch: ChannelId) -> MediaSession {
     within("voice_join", Duration::from_secs(5), n.net.voice_join(server, ch)).await.expect("voice_join")
 }
 
-async fn connected(nodes: &[&Node]) {
+pub(super) async fn connected(nodes: &[&Node]) {
     until("voice sessions connected", Duration::from_secs(10), || nodes.iter().all(|n| n.net.voice_info().is_some_and(|v| v.connected))).await;
 }
 

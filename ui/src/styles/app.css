@@ -1101,6 +1101,34 @@ button.member-row:hover {
   white-space: nowrap;
 }
 
+/* Hosting nodes dialog */
+.node-intro {
+  margin: 0 0 var(--sp-4);
+}
+
+.node-list {
+  list-style: none;
+  margin: var(--sp-3) 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.node-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.node-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------------------------------------------------------------- voice */
 
 /* Tiles on the left, the room's chat panel on the right when open. */

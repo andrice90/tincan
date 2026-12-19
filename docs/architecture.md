@@ -150,6 +150,7 @@ Body:
   MemberRemove  { user, last_seq }                           owner only, never the owner
   ProfileImage  { image: Option<ImageRef> }                 author's own avatar, latest valid by hlc
   ServerIcon    { image: Option<ImageRef> }                 owner only
+  HostingNodes  { nodes: [UserId; <=4] }                    owner only, distinct; the latest replaces the list
 Attachment { hash, size, name, mime }
 ImageRef { hash, size, mime }                                1 B..64 KiB, image/webp or image/png
 ```
@@ -198,6 +199,8 @@ Clean handoff (app exit, system suspend, "stop hosting"): host sends `Handoff{cl
 Crash failover: members keep the succession list. On host death, S1 promotes itself to `epoch+1` and accepts connections; members dial S1, and if S1 is unreachable for 3 s, S2, and so on. S_k promotes itself only after k x 3 s without reaching any higher-ranked successor.
 
 Proactive migration ("most stable member hosts"): allowed only when no voice room is active, the best candidate's score has been at least 30% higher for 10 minutes, and 30 minutes have passed since the last migration. Implemented as a clean handoff.
+
+Hosting nodes (see "Hosting nodes" below): a member that the owner listed in `HostingNodes` scores `+10 000`, so it outranks every member, and it stays in succession even without a direct path. While a listed node is online and connected but not hosting, the host hands hosting to it after 20 s (`NODE_HOLD_MS`) instead of the 30% / 10 min / 30 min rule. The handoff still waits until no voice room is active. On a cold open members dial the listed nodes first, before the last host, and a solo host probes them first. Without a node online, nothing above changes.
 
 Epochs: `SignedHostClaim { server, epoch, host, prev, issued_ms }` signed by the claiming host. A member follows a new claim only from its current host (`HostMoved`) or after losing its host. Unsolicited higher-epoch claims are ignored. Every claim must also be at most the epoch ceiling (one epoch per second of unix time plus 1 000 000, 5 min of skew allowed), which every node computes without history.
 
@@ -290,6 +293,28 @@ Admitted members and DM contacts are untrusted, hashes are not secret, and peer-
 - Opening a file exports it under a cleaned name (no hidden format or bidi characters, the real extension kept) and writes the Mark of the Web (`Zone.Identifier`, `ZoneId=3`). Only documents, media and images whose bytes match their extension are opened with the default app (the path passed to Explorer quoted as one token, and file names without commas); everything else is revealed in Explorer.
 - Peer names (members, DM contacts, servers, channels, files, clips) have control and hidden format characters removed before they reach the UI, which also isolates them with `<bdi>` and shows a short id next to names that look alike. A DM contact's name is the one they announced over the DM.
 - A host's refusal text (`NetError::RejectedByPeer`) is quoted as the host's words, never shown as Tincan's own sentence.
+
+## Hosting nodes
+
+A hosting node is a headless peer (`crates/tincan-node`, usually in Docker) that a server's owner adds as always-on hosting. Operator guide: [node.md](node.md).
+
+- **Identity and storage:** the node is an ordinary member: its own identity key, its own SQLite store, the same `tincan-net` session and `tincan-files` provider as the app, and no audio, video or UI. As host it runs the same SFU, forwarding only, since it has no audio engine (`tests_node::members_hear_each_other_through_a_hosting_node`).
+- **Listing:** the owner signs `HostingNodes { nodes }` (at most 4, distinct). Every member applies it like any owner-only event. `ConvState::active_hosting_nodes()` is the listed users that are current members, so removing a node from the server drops its priority without another `HostingNodes`.
+- **Pairing** (ALPN `tincan/node/1`, only when the node runs with `NetConfig::node`):
+  1. The node makes a 16-byte random token on first start and prints `NodeTicket { v, node, token, addr }` as `tincan1n` + base32(postcard). `addr` puts `TINCAN_PUBLIC_ADDR` first.
+  2. The owner's app (`Net::attach_node`) checks that it owns the server and has room for another node. If the node is not a member yet, it authors a one-use invite (`InviteCreate`, `max_uses = 1`) and sends `NodeReq::Attach { token, invite }` (u32 LE length + postcard, at most 64 KiB, 10 s to arrive).
+  3. The node compares the token in constant time (wrong tokens: a bucket of 10, refilled one per 5 s, shared by every caller), checks its server cap, joins through the normal join path (`Net::join_invite`, 60 s), and answers `Attached { server }` or `Refused { reason }`. At most 4 pairings run at once. Refusal text from a node is shown as the node's words.
+  4. The owner publishes `HostingNodes` with the node added.
+- **Handoff:** as in "Host election and migration". A node leaving cleanly (SIGTERM) does the normal clean handoff to its first successor. A node that crashes fails over like any host.
+- **Files:** with `TINCAN_KEEP_FILES` the node scans each server's history for attachments, avatars and the server icon, fetches them (from the author, then from holders the host names), and announces them per server with `Net::set_announced`. A blob is shared with a server only if it was fetched from a member of that server, or if its author is a member there who could already fetch it (the app's rule); the shares are kept in kv `node/share/<hash>`. Failed fetches are retried every 2 min.
+- **Compatibility:** `HostingNodes` is body index 14. Older builds reject it in validation, so every member needs this build before the owner lists a node.
+
+Risks specific to nodes (on top of "Residual risks"):
+
+- The pairing code is a bearer capability: whoever has it can attach the node to a server they own, up to the node's server cap. It is printed in the node's log. `tincan-node rotate-token` replaces it; servers that already use the node keep it.
+- A listed node always wins hosting when it is online, so the owner chooses who sees plaintext media and who can censor. That is the owner's choice, made by a signed event, not something a member can claim.
+- Wrong tokens share one budget, so anyone who can reach the node can keep it empty and delay pairing ("Too many attempts"). Hosting and members' connections are not affected.
+- A node that is listed but unreachable for some members (for example relay-only behind a slow relay) still takes hosting. The owner removes it if that hurts.
 
 ## Rendezvous record
 
@@ -455,6 +480,7 @@ Tables: `identity`, `settings` (key/value JSON), `servers` (id, name, secret, ge
 
 - Unit tests in `core` for validation, ordering, sync diffs, election scoring, invites, framing, media headers.
 - In-process multi-endpoint tests in `net` (relays disabled, loopback addresses): join and sync, clean handoff, host crash, two solo hosts merging, ephemeral state restored after migration, DM offline outbox delivery.
+- Hosting nodes: `net` tests for pairing (token, owner only), the node taking over, members hosting while it is away and handing back, and voice through a node; `tincan-node/tests/end_to_end.rs` runs the real binary (pairing, a new member joining and a file downloaded while the owner is offline), and the same scenario against a running container (ignored test, `TINCAN_NODE_CODE`).
 - `files` tests: download with the uploader offline from a partial and a complete holder; resume after restart.
 - `audio` tests with pluggable source/sink: synthetic or WAV in, WAV out, two engines through an in-memory "network" with loss and jitter.
 - Two profiles on one machine for end-to-end runs.

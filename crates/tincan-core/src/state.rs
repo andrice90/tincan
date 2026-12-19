@@ -32,7 +32,8 @@
 //!    images pass `image::validate_image_ref` (1 byte to 64 KiB, WebP or PNG); the reserved
 //!    body at index 11 is always rejected.
 //! 5. Servers: no Genesis applied yet -> `Gap`. ChannelCreate / ChannelUpdate / ServerUpdate /
-//!    ServerIcon: owner only (`Reject`). `ProfileImage` sets the author's own avatar.
+//!    ServerIcon / HostingNodes: owner only (`Reject`). `ProfileImage` sets the author's own
+//!    avatar. `HostingNodes` lists at most `MAX_HOSTING_NODES` distinct users (`Reject`).
 //! 6. Membership: the author must be a member at `ev.seq`: some admission (the owner's Genesis
 //!    counts as an admission from seq 1, `MemberAdmit{user=author}` from `from_seq`) with
 //!    `from_seq <= ev.seq` and `from_seq > last_seq` of the author's latest `MemberLeave`.
@@ -127,6 +128,8 @@ pub const MAX_TEXT_CHARS: usize = 4000;
 pub const MAX_ATTACHMENTS: usize = 10;
 /// Longest server, channel or display name, in chars.
 pub const MAX_NAME_CHARS: usize = 100;
+/// Most hosting nodes a server lists (`Body::HostingNodes`).
+pub const MAX_HOSTING_NODES: usize = 4;
 /// Longest attachment file name, in chars.
 pub const MAX_ATTACHMENT_NAME_CHARS: usize = 255;
 /// Longest attachment MIME type, in chars.
@@ -478,6 +481,9 @@ pub struct ConvState {
     pub owner: Option<UserId>,
     /// Server icon (latest `ServerIcon`), None until set or after it was cleared.
     pub icon: Option<ImageRef>,
+    /// Hosting nodes (latest `HostingNodes`), in the owner's order. Only those that are
+    /// current members count ([`ConvState::hosting_nodes`]).
+    pub hosting_nodes: Vec<UserId>,
     /// Channels by id, deleted ones included.
     pub channels: BTreeMap<ChannelId, Channel>,
     /// Members, former ones included.
@@ -502,6 +508,7 @@ impl ConvState {
             name: String::new(),
             owner: None,
             icon: None,
+            hosting_nodes: Vec::new(),
             channels: BTreeMap::new(),
             members: HashMap::new(),
             invites: HashMap::new(),
@@ -532,6 +539,14 @@ impl ConvState {
         }
         self.members.get(user).map(|m| m.left_at.is_none() && !m.admits.is_empty() && !m.removed()).unwrap_or(false)
     }
+
+    /// Hosting nodes the owner listed that are current members, in the owner's order.
+    pub fn active_hosting_nodes(&self) -> Vec<UserId> {
+        self.hosting_nodes.iter().copied().filter(|u| self.is_member(u)).collect()
+    }
+
+    /// Is `user` a hosting node of this server (listed by the owner and a current member)?
+    pub fn is_hosting_node(&self, user: &UserId) -> bool { !self.is_dm && self.hosting_nodes.contains(user) && self.is_member(user) }
 
     /// Was `user` removed by the owner and not re-admitted since? (Servers only.)
     pub fn is_removed(&self, user: &UserId) -> bool { !self.is_dm && self.members.get(user).is_some_and(Member::removed) }
@@ -823,8 +838,10 @@ impl ConvState {
             return if mode == Mode::Forced { reject("no genesis") } else { Verdict::Gap };
         };
         let by_owner = ev.author == owner;
-        if matches!(ev.body, Body::ChannelCreate { .. } | Body::ChannelUpdate { .. } | Body::ServerUpdate { .. } | Body::ServerIcon { .. })
-            && !by_owner
+        if matches!(
+            ev.body,
+            Body::ChannelCreate { .. } | Body::ChannelUpdate { .. } | Body::ServerUpdate { .. } | Body::ServerIcon { .. } | Body::HostingNodes { .. }
+        ) && !by_owner
         {
             return reject("only the owner can change channels or the server");
         }
@@ -850,7 +867,8 @@ impl ConvState {
             | Body::MemberLeave { .. }
             | Body::MemberRemove { .. }
             | Body::ProfileImage { .. }
-            | Body::ServerIcon { .. } => Verdict::Accept,
+            | Body::ServerIcon { .. }
+            | Body::HostingNodes { .. } => Verdict::Accept,
             Body::ChannelUpdate { channel, .. } => {
                 if self.channels.contains_key(channel) {
                     Verdict::Accept
@@ -931,6 +949,16 @@ impl ConvState {
                 }
             }
             Body::ProfileImage { image } | Body::ServerIcon { image } => image.as_ref().map_or(Ok(()), validate_image_ref),
+            Body::HostingNodes { nodes } => {
+                if nodes.len() > MAX_HOSTING_NODES {
+                    return Err(format!("at most {MAX_HOSTING_NODES} hosting nodes"));
+                }
+                let distinct: HashSet<&UserId> = nodes.iter().collect();
+                if distinct.len() != nodes.len() {
+                    return Err("a hosting node is listed twice".into());
+                }
+                Ok(())
+            }
         }
     }
 
@@ -1047,6 +1075,11 @@ impl ConvState {
                 // apply in seq (and hlc) order.
                 self.icon = image.clone();
                 Change::ServerRenamed
+            }
+            Body::HostingNodes { nodes } => {
+                // Owner only, applied in the owner's seq order like ServerIcon: the latest wins.
+                self.hosting_nodes = nodes.clone();
+                Change::Members
             }
             Body::MemberRemove { user, last_seq } => {
                 let m = self.members.entry(*user).or_insert_with(|| Member::new(*user, u64::MAX));

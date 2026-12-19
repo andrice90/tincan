@@ -58,6 +58,9 @@ pub(crate) struct Timings {
     pub dm_keepalive: Duration,
     /// How often the host evaluates proactive migration.
     pub proactive_check: Duration,
+    /// How long a hosting node must stay the best candidate before a member host hands over
+    /// to it.
+    pub node_hold: Duration,
     /// Proactive migration: better candidate must stay better this long.
     pub proactive_hold: Duration,
     /// Proactive migration: minimum time since the last migration.
@@ -117,6 +120,7 @@ impl Default for Timings {
             dm_watch_retry: vec![Duration::from_secs(2), Duration::from_secs(5), Duration::from_secs(15), Duration::from_secs(30), Duration::from_secs(60)],
             dm_keepalive: Duration::from_secs(45),
             proactive_check: Duration::from_secs(30),
+            node_hold: Duration::from_millis(election::NODE_HOLD_MS),
             proactive_hold: Duration::from_millis(election::PROACTIVE_HOLD_MS),
             proactive_interval: Duration::from_millis(election::PROACTIVE_MIN_INTERVAL_MS),
             who_has: Duration::from_secs(3),

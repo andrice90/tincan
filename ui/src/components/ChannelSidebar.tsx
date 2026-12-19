@@ -1,7 +1,7 @@
 // Channel list for one server: header with host state and server menu, text
 // channels, voice rooms with the people inside.
 
-import { ChevronDown, Hash, HeadphoneOff, Image as ImageIcon, ImageOff, LogOut, MessageSquare, MicOff, Monitor, Pencil, Plus, Trash2, UserPlus, Volume2 } from "lucide-react";
+import { ChevronDown, Hash, HeadphoneOff, Image as ImageIcon, ImageOff, LogOut, MessageSquare, MicOff, Monitor, Pencil, Plus, Server, Trash2, UserPlus, Volume2 } from "lucide-react";
 import { memo, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 import type { Channel, Connection, Member, ServerSummary, VoiceSession } from "../api/types";
 import { openDialog, pickImageFor, removeServerIcon, roomChatButton, selectChannel } from "../store/actions";
@@ -60,6 +60,7 @@ export function ChannelSidebar({ server }: { server: ServerSummary }) {
       items.push({ label: "Remove icon", icon: <ImageOff size={ICON_SM} />, onSelect: () => removeServerIcon(server.id) });
     }
     items.push(
+      { label: "Hosting nodes", icon: <Server size={ICON_SM} />, onSelect: () => openDialog({ kind: "hosting-nodes", serverId: server.id }) },
       {
         label: "Create channel",
         icon: <Plus size={ICON_SM} />,

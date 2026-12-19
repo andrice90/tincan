@@ -5,6 +5,7 @@ import { errorText, invoke } from "../api/client";
 import type { ChannelId, ChannelKind, Message, ServerId, UserId } from "../api/types";
 import {
   addContact,
+  addHostingNode,
   closeDialog,
   createChannel,
   createServer,
@@ -13,6 +14,7 @@ import {
   joinServer,
   kickMember,
   leaveServer,
+  removeHostingNode,
   renameChannel,
   renameServer,
 } from "../store/actions";
@@ -338,6 +340,102 @@ export function ConfirmKickMember({ serverId, userId, name }: { serverId: Server
       label="Remove"
       action={() => kickMember(serverId, userId)}
     />
+  );
+}
+
+const EMPTY_MEMBERS: never[] = [];
+
+/** Owner only: list, add and remove the server's hosting nodes. */
+export function HostingNodesDialog({ serverId }: { serverId: ServerId }) {
+  const server = useStore((s) => s.servers.find((x) => x.id === serverId));
+  const members = useStore((s) => s.members[serverId] ?? EMPTY_MEMBERS);
+  const nodes = members.filter((m) => m.isNode);
+  const [code, setCode] = useState("");
+  const [removing, setRemoving] = useState<UserId | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const s = useSubmit(
+    () => addHostingNode(serverId, code.trim()),
+    () => setCode(""),
+  );
+  const remove = async (userId: UserId) => {
+    setRemoving(userId);
+    setRemoveError(null);
+    try {
+      await removeHostingNode(serverId, userId);
+    } catch (e) {
+      setRemoveError(errorText(e));
+    } finally {
+      setRemoving(null);
+    }
+  };
+  return (
+    <Modal
+      title={
+        <>
+          Hosting nodes for <bdi>{server?.name ?? "this server"}</bdi>
+        </>
+      }
+      onClose={closeDialog}
+      onSubmit={s.submit}
+      footer={
+        <>
+          <button type="button" className="btn btn-ghost" onClick={closeDialog}>
+            Done
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={s.busy || !code.trim()}>
+            {s.busy ? "Adding node" : "Add node"}
+          </button>
+        </>
+      }
+    >
+      <p className="muted node-intro">
+        A hosting node is a Tin Can node you run on an always-on machine, for example in Docker. While it is online it hosts this
+        server, so history, voice and files stay available when everyone's PC is off. While it is offline, members host as usual.
+      </p>
+      {nodes.length > 0 && (
+        <ul className="node-list">
+          {nodes.map((m) => (
+            <li key={m.userId} className="node-row">
+              <span className="node-name">
+                <bdi>{m.name}</bdi>
+                <span className="muted">{m.isHost ? " · hosting now" : m.online ? " · online" : " · offline"}</span>
+              </span>
+              <button type="button" className="btn btn-ghost" disabled={removing !== null} onClick={() => void remove(m.userId)}>
+                {removing === m.userId ? "Removing" : "Remove"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ErrorLine error={removeError} />
+      <div className="field">
+        <label className="field-label" htmlFor="node-code-input">
+          Pairing code
+        </label>
+        <textarea
+          id="node-code-input"
+          className="textarea mono"
+          value={code}
+          placeholder="tincan1n..."
+          autoFocus
+          spellCheck={false}
+          onChange={(e) => {
+            setCode(e.target.value);
+            s.setError(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              s.submit();
+            }
+          }}
+        />
+        <p className="field-note">
+          On the node, run <code>docker compose exec tincan-node tincan-node pairing-code</code> and paste what it prints.
+        </p>
+      </div>
+      <ErrorLine error={s.error} />
+    </Modal>
   );
 }
 

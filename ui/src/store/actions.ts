@@ -676,6 +676,23 @@ export async function kickMember(serverId: ServerId, userId: UserId): Promise<vo
   }));
 }
 
+/** Pairs a hosting node with a server (owner only). Rejects with error text. */
+export async function addHostingNode(serverId: ServerId, code: string): Promise<void> {
+  await invoke("add_hosting_node", { serverId, code });
+}
+
+/** Stops using a hosting node (owner only). Rejects with error text. */
+export async function removeHostingNode(serverId: ServerId, userId: UserId): Promise<void> {
+  await invoke("remove_hosting_node", { serverId, userId });
+  update((s) => ({
+    ...s,
+    members: {
+      ...s.members,
+      [serverId]: (s.members[serverId] ?? []).map((m) => (m.userId === userId ? { ...m, isNode: false } : m)),
+    },
+  }));
+}
+
 /** Renames a server. Rejects with error text. */
 export async function renameServer(serverId: ServerId, name: string): Promise<void> {
   await invoke("rename_server", { serverId, name });

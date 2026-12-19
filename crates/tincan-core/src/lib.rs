@@ -16,6 +16,7 @@ pub mod image;
 pub mod invite;
 pub mod keys;
 pub mod media;
+pub mod node;
 pub mod rdv;
 pub mod state;
 pub mod storage;
