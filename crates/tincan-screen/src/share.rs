@@ -2,15 +2,21 @@
 
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
+#[cfg(windows)]
+use std::sync::OnceLock;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use moq_video::capture;
 use moq_video::encode::{Config as EncoderConfig, Encoded, Encoder, Gop, Kind};
+#[cfg(windows)]
 use moq_video::windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
+#[cfg(windows)]
 use moq_video::windows::Win32::System::Com::CoIncrementMTAUsage;
-use moq_video::{Color, Frame, Rate, Size, Surface};
+#[cfg(windows)]
+use moq_video::Surface;
+use moq_video::{Color, Frame, Rate, Size};
 use parking_lot::Mutex;
 use tincan_core::media::{VideoFrame, h264_is_keyframe};
 use tokio::sync::mpsc::{self, error::TrySendError};
@@ -387,6 +393,10 @@ fn thread_main(
 /// violation inside `GraphicsCaptureSession::IsSupported` (reproduced on the
 /// dev machine: share, idle, share). `CoIncrementMTAUsage` keeps the MTA, and
 /// so the cache, valid without parking a thread in it.
+#[cfg(not(windows))]
+fn keep_mta_alive() {}
+
+#[cfg(windows)]
 fn keep_mta_alive() {
     static HELD: OnceLock<bool> = OnceLock::new();
     HELD.get_or_init(|| {
@@ -591,17 +601,30 @@ const MOQ_SCALER_CACHE_CAPACITY: u32 = 16;
 /// instead. Holding `source` keeps its pointer from being reused by another
 /// texture while it is compared.
 struct Scaled {
-    source: ID3D11Texture2D,
+    source: SourceTexture,
     target: Size,
     frame: Frame,
 }
 
+/// What identifies a capture texture: the D3D11 texture on Windows. Elsewhere
+/// frames are not cached, so it has no values.
+#[cfg(windows)]
+type SourceTexture = ID3D11Texture2D;
+#[cfg(not(windows))]
+type SourceTexture = std::convert::Infallible;
+
 /// The GPU texture behind a captured frame, if it is one.
-fn source_texture(frame: &Frame) -> Option<ID3D11Texture2D> {
+#[cfg(windows)]
+fn source_texture(frame: &Frame) -> Option<SourceTexture> {
     match &frame.surface {
         Surface::Texture(texture) => Some(texture.texture().clone()),
         _ => None,
     }
+}
+
+#[cfg(not(windows))]
+fn source_texture(_frame: &Frame) -> Option<SourceTexture> {
+    None
 }
 
 impl Pipeline {
@@ -648,7 +671,7 @@ impl Pipeline {
         let Some(picture) = self.last_picture.take() else {
             return;
         };
-        if !matches!(picture.surface, Surface::Texture(_)) {
+        if source_texture(&picture).is_none() {
             return;
         }
         let started = Instant::now();
