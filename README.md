@@ -49,7 +49,7 @@ docker compose up -d
 docker compose exec tincan-node tincan-node pairing-code
 ```
 
-Then in Tin Can, open the server menu, choose **Hosting nodes**, and paste the code. Forward UDP 11204 to the machine for direct connections (optional). Setup, settings and the security model are in [`docs/node.md`](docs/node.md). Every member needs a build with hosting nodes before the owner adds one.
+Then in Tin Can, paste the code when you create a server, or open the server menu, choose **Hosting nodes**, and paste it there. Forward UDP 11204 to the machine for direct connections (optional). Setup, settings and the security model are in [`docs/node.md`](docs/node.md). Every member needs a build with hosting nodes before the owner adds one.
 
 ## AI noise suppression
 
@@ -78,6 +78,9 @@ cd ui && TINCAN_PROFILE=dev pnpm tauri dev
 cd ui && pnpm tauri build
 # target/release/tincan.exe
 # target/release/bundle/nsis/Tincan_0.2.1_x64-setup.exe
+
+# Test installer: same output, without LTO, so a rebuild takes about a minute
+powershell -File scripts/build-test.ps1
 ```
 
 - **AI noise suppression model:** `scripts/fetch-dpdfnet.ps1` downloads DPDFNet (10 MB, pinned version, checked against its sha256) into `crates/tincan-audio/models/`, which is git-ignored, and the build embeds it. `pnpm tauri build` runs the script; for other builds run it yourself. Without the model the app builds and keeps WebRTC noise suppression only.

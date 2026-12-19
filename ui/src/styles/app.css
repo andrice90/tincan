@@ -1194,6 +1194,17 @@ button.member-row:hover {
   font-size: var(--fs-12);
 }
 
+/* A link that opens a page in the browser (lib/external.ts). */
+.text-link {
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
 /* Hosting nodes dialog: the rows of the nodes card, with a Remove button */
 .node-list {
   list-style: none;

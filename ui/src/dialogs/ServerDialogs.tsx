@@ -15,6 +15,8 @@ import {
   joinServer,
   kickMember,
   leaveServer,
+  openDialog,
+  pushToast,
   removeHostingNode,
   renameChannel,
   renameServer,
@@ -23,6 +25,7 @@ import { useStore } from "../store/store";
 import { CopyButton } from "../components/CopyButton";
 import { Modal } from "../components/Modal";
 import { useSubmit } from "./useSubmit";
+import { NODE_GUIDE_URL, openExternal } from "../lib/external";
 
 const NAME_MAX = 48;
 
@@ -93,16 +96,69 @@ function NameDialog({
   );
 }
 
+/** Name the server and, optionally, pair a hosting node with it in the same step. */
 export function CreateServerDialog() {
   const me = useStore((s) => s.me);
+  const [name, setName] = useState(me ? `${me.name}'s server` : "");
+  const [code, setCode] = useState("");
+  const s = useSubmit(async () => {
+    const serverId = await createServer(name.trim());
+    if (!code.trim()) return closeDialog();
+    try {
+      await addHostingNode(serverId, code.trim());
+      closeDialog();
+    } catch (e) {
+      // The server exists either way: carry on in its nodes dialog.
+      pushToast("error", `The server was created, but the node was not added. ${errorText(e)}`);
+      openDialog({ kind: "hosting-nodes", serverId });
+    }
+  });
   return (
-    <NameDialog
+    <Modal
       title="Create server"
-      label="Server name"
-      initial={me ? `${me.name}'s server` : ""}
-      submitLabel="Create server"
-      action={createServer}
-    />
+      onClose={closeDialog}
+      onSubmit={s.submit}
+      footer={<Footer busy={s.busy} label={s.busy ? "Creating" : "Create server"} disabled={!name.trim()} />}
+    >
+      <div className="field">
+        <label className="field-label" htmlFor="name-input">
+          Server name
+        </label>
+        <input
+          id="name-input"
+          className="input"
+          value={name}
+          maxLength={NAME_MAX}
+          autoFocus
+          onChange={(e) => {
+            setName(e.target.value);
+            s.setError(null);
+          }}
+        />
+      </div>
+      <div className="field">
+        <label className="field-label" htmlFor="create-node-input">
+          Hosting node pairing code <span className="faint">(optional)</span>
+        </label>
+        <input
+          id="create-node-input"
+          className="input mono"
+          value={code}
+          placeholder="tincan1n..."
+          spellCheck={false}
+          onChange={(e) => {
+            setCode(e.target.value);
+            s.setError(null);
+          }}
+        />
+        <p className="field-note">
+          <button type="button" className="text-link" onClick={() => void openExternal(NODE_GUIDE_URL)}>
+            Set up a node
+          </button>
+        </p>
+      </div>
+      <ErrorLine error={s.error} />
+    </Modal>
   );
 }
 

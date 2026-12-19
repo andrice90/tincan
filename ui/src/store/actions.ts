@@ -647,9 +647,11 @@ function addServer(summary: ServerSummary): void {
   selectServer(summary.id);
 }
 
-/** Creates a server and opens it. Rejects with error text. */
-export async function createServer(name: string): Promise<void> {
-  addServer(await invoke("create_server", { name }));
+/** Creates a server and opens it; resolves with its id. Rejects with error text. */
+export async function createServer(name: string): Promise<ServerId> {
+  const summary = await invoke("create_server", { name });
+  addServer(summary);
+  return summary.id;
 }
 
 /** Joins a server from an invite and opens it. Rejects with error text. */

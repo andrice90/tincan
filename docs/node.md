@@ -13,7 +13,7 @@ docker compose up -d
 docker compose exec tincan-node tincan-node pairing-code
 ```
 
-The second command prints a code starting with `tincan1n`. In Tin Can, as the server's owner, open the server menu, choose **Hosting nodes**, paste the code and choose **Add node**. Within about 20 seconds the node shows in the member list with a **Node** tag and becomes the host (the server header says "Hosted by Hosting node"). If someone is in a voice room right then, the handoff waits until the room is empty.
+The second command prints a code starting with `tincan1n`. In Tin Can, as the server's owner, paste the code in **Hosting node pairing code** when you create the server, or later open the server menu (or **Add node** in the **Nodes** card under the member list), choose **Hosting nodes**, paste the code and choose **Add node**. Within about 20 seconds the node shows as online in the **Nodes** card and becomes the host (the server header says "Hosted by Hosting node"). If someone is in a voice room right then, the handoff waits until the room is empty.
 
 Every member needs a build that knows hosting nodes before the owner adds one: older builds reject the new event (see "Compatibility" below).
 
@@ -62,7 +62,7 @@ The data folder also holds `status.json`: the servers the node is in, whether it
 
 ## Removing a node
 
-In **Hosting nodes**, choose **Remove**, or right-click the node in the member list and choose **Stop using as hosting node**. The node loses its hosting priority at once, and the members' usual election decides the next host. It stays a member and keeps a copy of the history until you also choose **Remove from server** on it. Stopping the container alone does not remove it from the server: members just host while it is away.
+In **Hosting nodes**, choose **Remove**, or click the node in the **Nodes** card and choose **Remove node**. The node loses its hosting priority at once and is removed from the server, and the members' usual election decides the next host. Stopping the container alone does not remove it from the server: members just host while it is away.
 
 ## Files
 
