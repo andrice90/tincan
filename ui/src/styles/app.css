@@ -1194,14 +1194,10 @@ button.member-row:hover {
   font-size: var(--fs-12);
 }
 
-/* Hosting nodes dialog */
-.node-intro {
-  margin: 0 0 var(--sp-4);
-}
-
+/* Hosting nodes dialog: the rows of the nodes card, with a Remove button */
 .node-list {
   list-style: none;
-  margin: var(--sp-3) 0;
+  margin: 0 0 var(--sp-4);
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -1214,12 +1210,20 @@ button.member-row:hover {
   gap: var(--sp-3);
 }
 
-.node-name {
+.node-row .node-icon {
+  margin-right: 0;
+}
+
+.node-row .node-row-name {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.node-row.is-offline {
+  color: var(--text-3);
+}
+
+.node-row.is-offline .node-icon {
+  opacity: 0.5;
 }
 
 /* ---------------------------------------------------------------- voice */

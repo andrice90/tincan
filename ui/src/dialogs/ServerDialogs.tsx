@@ -1,5 +1,6 @@
 // Dialogs for servers, channels, messages and contacts.
 
+import { Server } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { errorText, invoke } from "../api/client";
 import type { ChannelId, ChannelKind, Message, ServerId, UserId } from "../api/types";
@@ -362,6 +363,7 @@ export function HostingNodesDialog({ serverId }: { serverId: ServerId }) {
     setRemoveError(null);
     try {
       await removeHostingNode(serverId, userId);
+      await kickMember(serverId, userId);
     } catch (e) {
       setRemoveError(errorText(e));
     } finally {
@@ -388,18 +390,17 @@ export function HostingNodesDialog({ serverId }: { serverId: ServerId }) {
         </>
       }
     >
-      <p className="muted node-intro">
-        A hosting node is a Tin Can node you run on an always-on machine, for example in Docker. While it is online it hosts this
-        server, so history, voice and files stay available when everyone's PC is off. While it is offline, members host as usual.
-      </p>
       {nodes.length > 0 && (
         <ul className="node-list">
           {nodes.map((m) => (
-            <li key={m.userId} className="node-row">
-              <span className="node-name">
-                <bdi>{m.name}</bdi>
-                <span className="muted">{m.isHost ? " · hosting now" : m.online ? " · online" : " · offline"}</span>
+            <li key={m.userId} className={m.online ? "node-row" : "node-row is-offline"}>
+              <span className="node-icon" aria-hidden="true">
+                <Server size={16} />
               </span>
+              <span className="node-row-name" title={m.name}>
+                <bdi>{m.name}</bdi>
+              </span>
+              <span className="member-tag">{m.online ? "Online" : "Offline"}</span>
               <button type="button" className="btn btn-ghost" disabled={removing !== null} onClick={() => void remove(m.userId)}>
                 {removing === m.userId ? "Removing" : "Remove"}
               </button>
@@ -430,9 +431,6 @@ export function HostingNodesDialog({ serverId }: { serverId: ServerId }) {
             }
           }}
         />
-        <p className="field-note">
-          On the node, run <code>docker compose exec tincan-node tincan-node pairing-code</code> and paste what it prints.
-        </p>
       </div>
       <ErrorLine error={s.error} />
     </Modal>
